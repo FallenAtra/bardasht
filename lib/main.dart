@@ -2,13 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/theme.dart';
+import 'data/app_database.dart';
+import 'data/sqlite_repository.dart';
+import 'data/template_repository.dart';
 import 'features/home/home_page.dart';
 
-void main() => runApp(const BardashtApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final db = await openAppDatabase();
+  final repository = SqliteRepository(db);
+  await seedDefaultsIfNeeded(repository);
+  runApp(BardashtApp(repository: repository));
+}
 
 /// ریشه برنامه: فارسی، راست‌به‌چپ، تم روشن/تیره بر اساس سیستم.
 class BardashtApp extends StatelessWidget {
-  const BardashtApp({super.key});
+  const BardashtApp({super.key, required this.repository});
+
+  final TemplateRepository repository;
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +36,7 @@ class BardashtApp extends StatelessWidget {
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),
       themeMode: ThemeMode.system,
-      home: const HomePage(),
+      home: HomePage(repository: repository),
     );
   }
 }

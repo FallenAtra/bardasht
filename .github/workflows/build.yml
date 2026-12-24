@@ -32,6 +32,10 @@ jobs:
       - name: Install packages
         run: flutter pub get
 
+      # تست دیتابیس روی سیستم میزبان به کتابخانه sqlite نیاز داره
+      - name: Install sqlite for tests
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
+
       - name: Analyze
         run: flutter analyze --no-fatal-infos
 
