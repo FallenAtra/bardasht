@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# ساخت پوشه android از قالب Flutter و اعمال تنظیمات پروژه.
+set -euo pipefail
+
+MIN_SDK=26          # اندروید 8.0
+APP_LABEL="برداشت"
+
+rm -rf android
+SCAFFOLD="$(mktemp -d)"
+flutter create --platforms=android --org ir.bardasht --project-name bardasht "$SCAFFOLD/bardasht"
+cp -r "$SCAFFOLD/bardasht/android" ./android
+
+# حداقل نسخه اندروید (هر دو قالب kts و groovy)
+sed -i "s/minSdk = flutter.minSdkVersion/minSdk = ${MIN_SDK}/" android/app/build.gradle* || true
+sed -i "s/minSdkVersion flutter.minSdkVersion/minSdkVersion ${MIN_SDK}/" android/app/build.gradle* || true
+if ! grep -Eq "minSdk(Version)?( =)? ${MIN_SDK}" android/app/build.gradle*; then
+  echo "خطا: minSdk تنظیم نشد. محتوای فایل gradle:" >&2
+  cat android/app/build.gradle* >&2
+  exit 1
+fi
+
+# نام برنامه روی گوشی
+sed -i "s/android:label=\"[^\"]*\"/android:label=\"${APP_LABEL}\"/" android/app/src/main/AndroidManifest.xml
+grep -q "android:label=\"${APP_LABEL}\"" android/app/src/main/AndroidManifest.xml
+
+echo "android/ آماده شد (minSdk=${MIN_SDK})."

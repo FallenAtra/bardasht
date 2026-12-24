@@ -1,0 +1,27 @@
+# Flutter / Dart
+.dart_tool/
+.packages
+.pub-cache/
+build/
+pubspec.lock
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# پوشه‌های تولیدشده توسط CI (tool/setup_android.sh)
+android/
+ios/
+linux/
+macos/
+windows/
+web/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# راز و کلید
+*.jks
+*.keystore
+key.properties
+.env
