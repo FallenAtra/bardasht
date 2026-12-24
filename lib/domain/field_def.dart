@@ -22,6 +22,7 @@ class FieldDef {
     this.isRequired = false,
     this.defaultValue,
     this.fixedPerProject = false,
+    this.carryOver = false,
     this.valueListId,
     this.unit,
     this.hint,
@@ -40,6 +41,9 @@ class FieldDef {
   /// یعنی یه بار برای کل پروژه تنظیم می‌شه (مثل حوزه یا اسم برداشت‌کننده).
   final bool fixedPerProject;
 
+  /// یعنی بعد از «ذخیره و بعدی» مقدارش برای برداشت بعدی می‌مونه (مثل بلوک و قطعه).
+  final bool carryOver;
+
   /// برای فیلدهای انتخابی: شناسه فهرست کد.
   final String? valueListId;
   final String? unit;
@@ -51,6 +55,7 @@ class FieldDef {
         'type': type.id,
         'required': isRequired,
         'fixed': fixedPerProject,
+        if (carryOver) 'carry': true,
         if (defaultValue != null) 'default': defaultValue,
         if (valueListId != null) 'list': valueListId,
         if (unit != null) 'unit': unit,
@@ -63,6 +68,7 @@ class FieldDef {
         type: FieldType.fromId(json['type'] as String),
         isRequired: json['required'] as bool? ?? false,
         fixedPerProject: json['fixed'] as bool? ?? false,
+        carryOver: json['carry'] as bool? ?? false,
         defaultValue: json['default'] as String?,
         valueListId: json['list'] as String?,
         unit: json['unit'] as String?,

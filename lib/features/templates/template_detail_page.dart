@@ -1,19 +1,72 @@
 import 'package:flutter/material.dart';
 
+import '../../data/template_repository.dart';
 import '../../domain/field_def.dart';
 import '../../domain/form_template.dart';
 import '../../domain/value_list.dart';
+import '../entry/entry_page.dart';
+import '../records/records_page.dart';
 
-/// نمایش فقط‌خواندنی یه قالب (ویرایش توی مرحله M3 میاد).
-class TemplateDetailPage extends StatelessWidget {
+/// جزئیات یه قالب (ویرایشش توی مرحله M3 میاد) + شروع برداشت و لیست برداشت‌ها.
+class TemplateDetailPage extends StatefulWidget {
   const TemplateDetailPage({
     super.key,
     required this.template,
     required this.valueLists,
+    required this.repository,
   });
 
   final FormTemplate template;
   final Map<String, ValueList> valueLists;
+  final TemplateRepository repository;
+
+  @override
+  State<TemplateDetailPage> createState() => _TemplateDetailPageState();
+}
+
+class _TemplateDetailPageState extends State<TemplateDetailPage> {
+  late Future<int> _count;
+
+  FormTemplate get template => widget.template;
+  Map<String, ValueList> get valueLists => widget.valueLists;
+
+  @override
+  void initState() {
+    super.initState();
+    _count = widget.repository.countRecords(template.id);
+  }
+
+  void _refreshCount() {
+    setState(() {
+      _count = widget.repository.countRecords(template.id);
+    });
+  }
+
+  Future<void> _newRecord() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<bool>(
+        builder: (_) => EntryPage(
+          repository: widget.repository,
+          template: template,
+          valueLists: valueLists,
+        ),
+      ),
+    );
+    if (mounted) _refreshCount();
+  }
+
+  Future<void> _openRecords() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RecordsPage(
+          repository: widget.repository,
+          template: template,
+          valueLists: valueLists,
+        ),
+      ),
+    );
+    if (mounted) _refreshCount();
+  }
 
   String _fieldInfo(FieldDef f) {
     final parts = <String>[f.key, f.type.label];
@@ -36,6 +89,30 @@ class TemplateDetailPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  key: const ValueKey('new_record'),
+                  onPressed: _newRecord,
+                  icon: const Icon(Icons.add),
+                  label: const Text('برداشت جدید'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FutureBuilder<int>(
+                  future: _count,
+                  builder: (context, snapshot) => OutlinedButton(
+                    key: const ValueKey('open_records'),
+                    onPressed: _openRecords,
+                    child: Text('برداشت‌ها (${snapshot.data ?? 0})'),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
           if (template.description != null) ...[
             Text(template.description!, style: theme.textTheme.bodyMedium),
             const SizedBox(height: 12),

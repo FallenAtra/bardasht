@@ -1,6 +1,7 @@
 /// نوع‌های فیلد نسخه اول. هر نوع بعداً در پوشه جدا (field_types/) رندر خودش را می‌گیرد.
 enum FieldType {
   text('text', 'متن'),
+  code('code', 'کد'),
   integer('integer', 'عدد صحیح'),
   decimal('decimal', 'عدد اعشاری'),
   singleChoice('singleChoice', 'انتخاب تکی'),

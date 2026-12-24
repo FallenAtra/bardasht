@@ -1,7 +1,7 @@
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
-const int _schemaVersion = 1;
+const int _schemaVersion = 2;
 
 /// دیتابیس برنامه رو باز می‌کنه. توی تست‌ها [factory] و [path] عوض می‌شن.
 Future<Database> openAppDatabase({DatabaseFactory? factory, String? path}) async {
@@ -9,7 +9,11 @@ Future<Database> openAppDatabase({DatabaseFactory? factory, String? path}) async
   final dbPath = path ?? p.join(await f.getDatabasesPath(), 'bardasht.db');
   return f.openDatabase(
     dbPath,
-    options: OpenDatabaseOptions(version: _schemaVersion, onCreate: _onCreate),
+    options: OpenDatabaseOptions(
+      version: _schemaVersion,
+      onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
+    ),
   );
 }
 
@@ -36,4 +40,25 @@ Future<void> _onCreate(Database db, int version) async {
       value TEXT NOT NULL
     )
   ''');
+  await _createRecords(db);
+}
+
+/// نسخه ۱ → ۲: جدول برداشت‌ها اضافه شد.
+Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+  if (oldVersion < 2) {
+    await _createRecords(db);
+  }
+}
+
+Future<void> _createRecords(Database db) async {
+  await db.execute('''
+    CREATE TABLE records (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      template_id TEXT NOT NULL,
+      json TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    )
+  ''');
+  await db.execute('CREATE INDEX idx_records_template ON records (template_id)');
 }

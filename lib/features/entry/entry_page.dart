@@ -1,0 +1,244 @@
+import 'package:flutter/material.dart';
+
+import '../../data/template_repository.dart';
+import '../../domain/form_template.dart';
+import '../../domain/record_data.dart';
+import '../../domain/record_validation.dart';
+import '../../domain/value_list.dart';
+import '../../field_types/field_input.dart';
+import '../../field_types/registry.dart';
+
+/// صفحه پر کردن فرم (برداشت جدید یا ویرایش). نتیجه true یعنی چیزی ذخیره شد.
+class EntryPage extends StatefulWidget {
+  const EntryPage({
+    super.key,
+    required this.repository,
+    required this.template,
+    required this.valueLists,
+    this.record,
+  });
+
+  final TemplateRepository repository;
+  final FormTemplate template;
+  final Map<String, ValueList> valueLists;
+
+  /// اگه null نباشه یعنی داریم ویرایش می‌کنیم.
+  final RecordData? record;
+
+  @override
+  State<EntryPage> createState() => _EntryPageState();
+}
+
+class _EntryPageState extends State<EntryPage> {
+  final ScrollController _scroll = ScrollController();
+  final Map<String, GlobalKey> _anchors = {};
+  late Map<String, String?> _values;
+  Map<String, String> _errors = {};
+
+  /// با هر «ذخیره و بعدی» زیاد می‌شه تا ورودی‌ها از نو ساخته بشن.
+  int _epoch = 0;
+  bool _dirty = false;
+  bool _saving = false;
+
+  bool get _isEdit => widget.record != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _values = _initialValues();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Map<String, String?> _initialValues({Map<String, String>? carry}) {
+    final existing = widget.record?.values;
+    final out = <String, String?>{};
+    for (final f in widget.template.allFields) {
+      if (existing != null) {
+        out[f.key] = existing[f.key];
+      } else if (carry != null && f.carryOver && carry[f.key] != null) {
+        out[f.key] = carry[f.key];
+      } else {
+        out[f.key] = f.defaultValue;
+      }
+    }
+    return out;
+  }
+
+  GlobalKey _anchor(String key) => _anchors.putIfAbsent(key, () => GlobalKey());
+
+  void _set(String key, String? value) {
+    setState(() {
+      _values[key] = value;
+      _dirty = true;
+      _errors = Map.of(_errors)..remove(key);
+    });
+  }
+
+  void _message(String text) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _save({required bool next}) async {
+    if (_saving) return;
+    final errors = validateRecord(widget.template, _values, widget.valueLists);
+    if (errors.isNotEmpty) {
+      setState(() => _errors = errors);
+      _message('چند تا فیلد درست پر نشده.');
+      final firstKey = widget.template.allFields
+          .map((f) => f.key)
+          .firstWhere(errors.containsKey);
+      final ctx = _anchors[firstKey]?.currentContext;
+      if (ctx != null) {
+        Scrollable.ensureVisible(
+          ctx,
+          duration: const Duration(milliseconds: 300),
+          alignment: 0.1,
+        );
+      }
+      return;
+    }
+
+    setState(() => _saving = true);
+    final now = DateTime.now();
+    final base = widget.record ??
+        RecordData(
+          templateId: widget.template.id,
+          values: const {},
+          createdAt: now,
+          updatedAt: now,
+        );
+    try {
+      final saved = await widget.repository
+          .saveRecord(base.copyWith(values: cleanValues(_values)));
+      if (!mounted) return;
+      if (next) {
+        setState(() {
+          _values = _initialValues(carry: saved.values);
+          _errors = {};
+          _epoch++;
+          _dirty = false;
+          _saving = false;
+        });
+        if (_scroll.hasClients) {
+          _scroll.animateTo(
+            0,
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOut,
+          );
+        }
+        _message('ذخیره شد. برداشت بعدی رو بزن.');
+      } else {
+        _dirty = false;
+        Navigator.of(context).pop(true);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      _message('ذخیره نشد. دوباره امتحان کن.');
+    }
+  }
+
+  Future<bool> _confirmDiscard() async {
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('تغییراتت ذخیره نشده'),
+        content: const Text('اگه الان بری بیرون، چیزایی که نوشتی از بین می‌ره. مطمئنی؟'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('نه، می‌مونم'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('آره، برو بیرون'),
+          ),
+        ],
+      ),
+    );
+    return leave ?? false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return PopScope(
+      canPop: !_dirty,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+        final leave = await _confirmDiscard();
+        if (leave && mounted) Navigator.of(context).pop();
+      },
+      child: Scaffold(
+        appBar: AppBar(title: Text(_isEdit ? 'ویرایش برداشت' : 'برداشت جدید')),
+        body: SingleChildScrollView(
+          controller: _scroll,
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final section in widget.template.sections) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 12),
+                  child: Text(section.title, style: theme.textTheme.titleMedium),
+                ),
+                for (final f in section.fields)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: KeyedSubtree(
+                      key: _anchor(f.key),
+                      child: KeyedSubtree(
+                        key: ValueKey('${f.key}#$_epoch'),
+                        child: buildFieldInput(
+                          FieldInputArgs(
+                            field: f,
+                            value: _values[f.key],
+                            onChanged: (v) => _set(f.key, v),
+                            valueList: widget.valueLists[f.valueListId],
+                            errorText: _errors[f.key],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        ),
+        bottomNavigationBar: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: FilledButton(
+                    key: const ValueKey('save_button'),
+                    onPressed: _saving ? null : () => _save(next: false),
+                    child: Text(_isEdit ? 'ذخیره تغییرات' : 'ذخیره'),
+                  ),
+                ),
+                if (!_isEdit) ...[
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: OutlinedButton(
+                      key: const ValueKey('save_next_button'),
+                      onPressed: _saving ? null : () => _save(next: true),
+                      child: const Text('ذخیره و بعدی'),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

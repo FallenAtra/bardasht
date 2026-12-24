@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sqflite/sqflite.dart' show Database, inMemoryDatabasePath;
+import 'package:sqflite/sqflite.dart'
+    show Database, OpenDatabaseOptions, inMemoryDatabasePath;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart'
     show databaseFactoryFfi, sqfliteFfiInit;
 
@@ -11,6 +13,7 @@ import 'package:bardasht/data/template_repository.dart';
 import 'package:bardasht/domain/field_def.dart';
 import 'package:bardasht/domain/field_type.dart';
 import 'package:bardasht/domain/form_template.dart';
+import 'package:bardasht/domain/record_data.dart';
 import 'package:bardasht/presets/default_templates.dart';
 
 void main() {
@@ -95,5 +98,100 @@ void main() {
     expect(lists['materials']!.labelFor('A'), 'آجر و آهن');
     expect(lists['ownership']!.provisional, true);
     expect(lists['quality']!.provisional, false);
+  });
+
+  test('وقتی نسخه الگوها عوض بشه، الگوها دوباره ریخته می‌شن', () async {
+    await seedDefaultsIfNeeded(repo);
+    await repo.setMeta('seed_version', '1');
+    await repo.saveTemplate(
+      const FormTemplate(id: landUseTemplateId, name: 'قدیمی', sections: []),
+    );
+    await seedDefaultsIfNeeded(repo);
+    final t = await repo.getTemplate(landUseTemplateId);
+    expect(t!.name, 'برداشت کاربری و ساختمان');
+  });
+
+  group('برداشت‌ها', () {
+    RecordData make(String templateId, Map<String, String> values) {
+      final now = DateTime.now();
+      return RecordData(
+        templateId: templateId,
+        values: values,
+        createdAt: now,
+        updatedAt: now,
+      );
+    }
+
+    test('ذخیره جدید شناسه می‌گیرد و دوباره خوانده می‌شود', () async {
+      final saved = await repo.saveRecord(make('t', {'Ghete': '046', 'Makan': '00'}));
+      expect(saved.id, isNotNull);
+      final back = await repo.getRecord(saved.id!);
+      expect(back!.values, {'Ghete': '046', 'Makan': '00'});
+      expect(back.templateId, 't');
+    });
+
+    test('ویرایش همان رکورد را عوض می‌کند و تاریخ ساخت می‌ماند', () async {
+      final first = await repo.saveRecord(make('t', {'A': '1'}));
+      final edited = await repo.saveRecord(first.copyWith(values: {'A': '2'}));
+      expect(edited.id, first.id);
+      final all = await repo.listRecords('t');
+      expect(all.length, 1);
+      expect(all.first.values, {'A': '2'});
+      expect(
+        all.first.createdAt.millisecondsSinceEpoch,
+        first.createdAt.millisecondsSinceEpoch,
+      );
+    });
+
+    test('لیست و شمارش برای هر قالب جداست و تازه‌ترین اول می‌آید', () async {
+      final a = await repo.saveRecord(make('t1', {'A': '1'}));
+      final b = await repo.saveRecord(make('t1', {'A': '2'}));
+      await repo.saveRecord(make('t2', {'A': '3'}));
+      final list = await repo.listRecords('t1');
+      expect(list.map((r) => r.id), [b.id, a.id]);
+      expect(await repo.countRecords('t1'), 2);
+      expect(await repo.countRecords('t2'), 1);
+      expect(await repo.countRecords('nope'), 0);
+    });
+
+    test('حذف کار می‌کند', () async {
+      final r = await repo.saveRecord(make('t', {'A': '1'}));
+      await repo.deleteRecord(r.id!);
+      expect(await repo.getRecord(r.id!), isNull);
+      expect(await repo.countRecords('t'), 0);
+    });
+  });
+
+  test('دیتابیس نسخه ۱ به ۲ ارتقا پیدا می‌کند و برداشت‌ها کار می‌کنند', () async {
+    final dir = Directory.systemTemp.createTempSync('bardasht_test');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final path = '${dir.path}/old.db';
+
+    final old = await databaseFactoryFfi.openDatabase(
+      path,
+      options: OpenDatabaseOptions(
+        version: 1,
+        onCreate: (d, v) async {
+          await d.execute(
+              'CREATE TABLE value_lists (id TEXT PRIMARY KEY, name TEXT NOT NULL, json TEXT NOT NULL, updated_at INTEGER NOT NULL)');
+          await d.execute(
+              'CREATE TABLE templates (id TEXT PRIMARY KEY, name TEXT NOT NULL, json TEXT NOT NULL, updated_at INTEGER NOT NULL)');
+          await d.execute(
+              'CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+          await d.insert('meta', {'key': 'seed_version', 'value': '1'});
+        },
+      ),
+    );
+    await old.close();
+
+    final upgraded = await openAppDatabase(factory: databaseFactoryFfi, path: path);
+    final r = SqliteRepository(upgraded);
+    final now = DateTime.now();
+    final saved = await r.saveRecord(
+      RecordData(templateId: 't', values: const {'A': '1'}, createdAt: now, updatedAt: now),
+    );
+    expect(saved.id, isNotNull);
+    expect(await r.getMeta('seed_version'), '1');
+    await upgraded.close();
   });
 }

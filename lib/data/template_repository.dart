@@ -1,4 +1,5 @@
 import '../domain/form_template.dart';
+import '../domain/record_data.dart';
 import '../domain/value_list.dart';
 import '../presets/default_templates.dart';
 import '../presets/default_value_lists.dart';
@@ -13,15 +14,24 @@ abstract class TemplateRepository {
   Future<List<ValueList>> listValueLists();
   Future<void> saveValueList(ValueList list);
 
+  Future<List<RecordData>> listRecords(String templateId);
+  Future<RecordData?> getRecord(int id);
+
+  /// ذخیره (جدید یا ویرایش). رکورد ذخیره‌شده، با شناسه، برمی‌گرده.
+  Future<RecordData> saveRecord(RecordData record);
+  Future<void> deleteRecord(int id);
+  Future<int> countRecords(String templateId);
+
   Future<String?> getMeta(String key);
   Future<void> setMeta(String key, String value);
 }
 
 const String _seedKey = 'seed_version';
-const String _seedVersion = '1';
+const String _seedVersion = '2';
 
-/// بار اول قالب‌ها و فهرست‌های پیش‌فرض رو می‌ریزه. بعدش دیگه دست نمی‌زنه،
-/// پس اگه کاربر چیزی رو پاک کرد دوباره برنمی‌گرده.
+/// قالب‌ها و فهرست‌های پیش‌فرض رو می‌ریزه. فقط وقتی اجرا می‌شه که نسخه الگوها عوض شده باشه
+/// (یا بار اول باشه)، پس اگه کاربر چیزی رو پاک کرد دوباره برنمی‌گرده.
+/// توجه: تا قبل از M3 (ویرایش قالب) کاربر نمی‌تونه الگوها رو عوض کنه، پس بازنویسی امنه.
 Future<void> seedDefaultsIfNeeded(TemplateRepository repo) async {
   if (await repo.getMeta(_seedKey) == _seedVersion) return;
   for (final list in defaultValueLists()) {

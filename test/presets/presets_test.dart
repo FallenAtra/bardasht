@@ -58,4 +58,23 @@ void main() {
         .toSet();
     expect(fixed, {'Hoze', 'Tarsim'});
   });
+
+  test('حوزه، بلوک، قطعه و برداشت‌کننده برای برداشت بعدی می‌مانند', () {
+    final carry = defaultTemplates()
+        .first
+        .allFields
+        .where((f) => f.carryOver)
+        .map((f) => f.key)
+        .toSet();
+    expect(carry, {'Hoze', 'Block', 'Ghete', 'Tarsim'});
+  });
+
+  test('فیلدهای شناسه از نوع کد هستند', () {
+    final types = {
+      for (final f in defaultTemplates().first.allFields) f.key: f.type.id,
+    };
+    for (final k in ['Hoze', 'Block', 'Ghete', 'Makan']) {
+      expect(types[k], 'code', reason: k);
+    }
+  });
 }

@@ -10,7 +10,7 @@ class HomePage extends StatefulWidget {
 
   final TemplateRepository repository;
 
-  static const String versionLabel = 'نسخه ۰٫۲ - مرحله M1';
+  static const String versionLabel = 'نسخه ۰٫۳ - مرحله M2';
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -33,6 +33,7 @@ class _HomePageState extends State<HomePage> {
         builder: (_) => TemplateDetailPage(
           template: template,
           valueLists: {for (final l in lists) l.id: l},
+          repository: widget.repository,
         ),
       ),
     );

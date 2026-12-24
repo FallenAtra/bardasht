@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 
 import '../domain/form_template.dart';
+import '../domain/record_data.dart';
 import '../domain/value_list.dart';
 import 'template_repository.dart';
 
@@ -70,6 +71,61 @@ class SqliteRepository implements TemplateRepository {
   }
 
   @override
+  Future<List<RecordData>> listRecords(String templateId) async {
+    final rows = await _db.query(
+      'records',
+      where: 'template_id = ?',
+      whereArgs: [templateId],
+      orderBy: 'updated_at DESC, id DESC',
+    );
+    return rows.map(_recordFromRow).toList();
+  }
+
+  @override
+  Future<RecordData?> getRecord(int id) async {
+    final rows = await _db.query('records', where: 'id = ?', whereArgs: [id]);
+    if (rows.isEmpty) return null;
+    return _recordFromRow(rows.first);
+  }
+
+  @override
+  Future<RecordData> saveRecord(RecordData record) async {
+    final now = DateTime.now();
+    final json = jsonEncode(record.values);
+    final id = record.id;
+    if (id == null) {
+      final newId = await _db.insert('records', {
+        'template_id': record.templateId,
+        'json': json,
+        'created_at': record.createdAt.millisecondsSinceEpoch,
+        'updated_at': now.millisecondsSinceEpoch,
+      });
+      return record.copyWith(id: newId, updatedAt: now);
+    }
+    await _db.update(
+      'records',
+      {'json': json, 'updated_at': now.millisecondsSinceEpoch},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    return record.copyWith(updatedAt: now);
+  }
+
+  @override
+  Future<void> deleteRecord(int id) async {
+    await _db.delete('records', where: 'id = ?', whereArgs: [id]);
+  }
+
+  @override
+  Future<int> countRecords(String templateId) async {
+    final rows = await _db.rawQuery(
+      'SELECT COUNT(*) AS c FROM records WHERE template_id = ?',
+      [templateId],
+    );
+    return (rows.first['c'] as int?) ?? 0;
+  }
+
+  @override
   Future<String?> getMeta(String key) async {
     final rows = await _db.query('meta', where: 'key = ?', whereArgs: [key]);
     if (rows.isEmpty) return null;
@@ -82,6 +138,17 @@ class SqliteRepository implements TemplateRepository {
       'meta',
       {'key': key, 'value': value},
       conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  RecordData _recordFromRow(Map<String, Object?> row) {
+    final raw = jsonDecode(row['json'] as String) as Map<String, dynamic>;
+    return RecordData(
+      id: row['id'] as int,
+      templateId: row['template_id'] as String,
+      values: raw.map((k, v) => MapEntry(k, v as String)),
+      createdAt: DateTime.fromMillisecondsSinceEpoch(row['created_at'] as int),
+      updatedAt: DateTime.fromMillisecondsSinceEpoch(row['updated_at'] as int),
     );
   }
 
