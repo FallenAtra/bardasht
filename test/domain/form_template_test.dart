@@ -61,7 +61,7 @@ void main() {
 
   test('تعداد فیلدها درست شمرده می‌شود', () {
     final t = defaultTemplates().first;
-    expect(t.sections.length, 3);
-    expect(t.fieldCount, 15);
+    expect(t.sections.length, 4);
+    expect(t.fieldCount, 27);
   });
 }

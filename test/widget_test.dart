@@ -24,7 +24,7 @@ void main() {
     expect(direction, TextDirection.rtl);
   });
 
-  testWidgets('دکمه پروژه جدید در M1 هنوز غیرفعال است', (tester) async {
+  testWidgets('دکمه پروژه جدید هنوز غیرفعال است', (tester) async {
     await tester.pumpWidget(BardashtApp(repository: await _seededRepo()));
     await tester.pumpAndSettle();
 
@@ -40,7 +40,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('برداشت کاربری و ساختمان'), findsOneWidget);
-    expect(find.text('3 بخش · 15 فیلد'), findsOneWidget);
+    expect(find.text('4 بخش · 27 فیلد'), findsOneWidget);
 
     await tester.tap(find.text('برداشت کاربری و ساختمان'));
     await tester.pumpAndSettle();

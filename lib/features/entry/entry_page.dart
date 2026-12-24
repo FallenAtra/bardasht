@@ -174,7 +174,7 @@ class _EntryPageState extends State<EntryPage> {
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
         final leave = await _confirmDiscard();
-        if (leave && mounted) Navigator.of(context).pop();
+        if (leave && context.mounted) Navigator.of(context).pop();
       },
       child: Scaffold(
         appBar: AppBar(title: Text(_isEdit ? 'ویرایش برداشت' : 'برداشت جدید')),

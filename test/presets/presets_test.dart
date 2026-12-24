@@ -46,6 +46,7 @@ void main() {
       'Hoze', 'Block', 'Ghete', 'Makan', 'Tarsim',
       'Tabaghe', 'Vahed_M', 'Keyfiat', 'Masaleh', 'Omr',
       'No_Name', 'Amalkard', 'Faal', 'Malekiat', 'Tozih',
+      'L_U', 'T_U', 'L_0', 'T_0', 'L_1', 'T_1', 'L_2', 'T_2', 'L_3', 'T_3', 'L_B', 'T_B',
     });
   });
 

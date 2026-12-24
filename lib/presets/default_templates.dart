@@ -81,6 +81,50 @@ List<FormTemplate> defaultTemplates() => const [
               valueListId: ListIds.age,
             ),
           ]),
+          SectionDef(title: 'کاربری طبقات', fields: [
+            FieldDef(
+              key: 'L_U',
+              label: 'کاربری زیرزمین',
+              type: FieldType.singleChoice,
+              valueListId: ListIds.landUse,
+            ),
+            FieldDef(key: 'T_U', label: 'تعداد واحد زیرزمین', type: FieldType.integer),
+            FieldDef(
+              key: 'L_0',
+              label: 'کاربری همکف',
+              type: FieldType.singleChoice,
+              valueListId: ListIds.landUse,
+            ),
+            FieldDef(key: 'T_0', label: 'تعداد واحد همکف', type: FieldType.integer),
+            FieldDef(
+              key: 'L_1',
+              label: 'کاربری طبقه اول',
+              type: FieldType.singleChoice,
+              valueListId: ListIds.landUse,
+            ),
+            FieldDef(key: 'T_1', label: 'تعداد واحد طبقه اول', type: FieldType.integer),
+            FieldDef(
+              key: 'L_2',
+              label: 'کاربری طبقه دوم',
+              type: FieldType.singleChoice,
+              valueListId: ListIds.landUse,
+            ),
+            FieldDef(key: 'T_2', label: 'تعداد واحد طبقه دوم', type: FieldType.integer),
+            FieldDef(
+              key: 'L_3',
+              label: 'کاربری طبقه سوم',
+              type: FieldType.singleChoice,
+              valueListId: ListIds.landUse,
+            ),
+            FieldDef(key: 'T_3', label: 'تعداد واحد طبقه سوم', type: FieldType.integer),
+            FieldDef(
+              key: 'L_B',
+              label: 'کاربری بام',
+              type: FieldType.singleChoice,
+              valueListId: ListIds.landUse,
+            ),
+            FieldDef(key: 'T_B', label: 'تعداد واحد بام', type: FieldType.integer),
+          ]),
           SectionDef(title: 'کاربری و مالکیت', fields: [
             FieldDef(key: 'No_Name', label: 'اسم یا نوع کاربری', type: FieldType.text),
             FieldDef(
