@@ -6,7 +6,6 @@ import 'package:bardasht/domain/form_template.dart';
 import 'package:bardasht/domain/record_data.dart';
 import 'package:bardasht/domain/record_display.dart';
 import 'package:bardasht/domain/record_validation.dart';
-import 'package:bardasht/domain/value_list.dart';
 import 'package:bardasht/presets/default_templates.dart';
 import 'package:bardasht/presets/default_value_lists.dart';
 
