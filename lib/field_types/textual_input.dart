@@ -39,7 +39,8 @@ class _TextualInputState extends State<TextualInput> {
     return TextField(
       key: ValueKey('field_${f.key}'),
       controller: _controller,
-      keyboardType: widget.keyboardType,
+      // فیلد چندخطی با دکمه Enter حتماً کیبورد multiline می‌خواد.
+      keyboardType: widget.multiline ? TextInputType.multiline : widget.keyboardType,
       inputFormatters: widget.formatters,
       textInputAction: widget.multiline ? TextInputAction.newline : TextInputAction.next,
       minLines: 1,
