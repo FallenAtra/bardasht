@@ -125,7 +125,8 @@ class _TemplateDetailPageState extends State<TemplateDetailPage> {
               Expanded(
                 child: FilledButton.icon(
                   key: const ValueKey('new_record'),
-                  onPressed: _newRecord,
+                  // قالب بدون فیلد چیزی برای ثبت نداره.
+                  onPressed: template.fieldCount == 0 ? null : _newRecord,
                   icon: const Icon(Icons.add),
                   label: const Text('برداشت جدید'),
                 ),
