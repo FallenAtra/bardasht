@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/template_repository.dart';
 import '../../domain/form_template.dart';
+import '../../domain/makan_suggestion.dart';
 import '../../domain/project.dart';
 import '../../domain/record_data.dart';
 import '../../domain/record_validation.dart';
@@ -47,10 +48,35 @@ class _EntryPageState extends State<EntryPage> {
 
   bool get _isEdit => widget.record != null;
 
+  /// برداشت‌های قبلی، برای پیشنهاد شماره Makan.
+  List<RecordData> _previous = [];
+  bool _makanTouched = false;
+  int _makanEpoch = 0;
+
+  Future<void> _loadPrevious() async {
+    final records = await widget.repository
+        .listRecords(widget.template.id, projectId: widget.project?.id);
+    if (!mounted) return;
+    setState(() {
+      _previous = records;
+      _suggest();
+    });
+  }
+
+  /// فقط برای برداشت جدید و تا وقتی کاربر خودش Makan رو دست نزده.
+  void _suggest() {
+    if (_isEdit || _makanTouched || !_values.containsKey(makanKey)) return;
+    final next = suggestMakan(_previous, _values);
+    if (next == null || next == _values[makanKey]) return;
+    _values[makanKey] = next;
+    _makanEpoch++;
+  }
+
   @override
   void initState() {
     super.initState();
     _values = _initialValues();
+    if (!_isEdit) _loadPrevious();
   }
 
   @override
@@ -83,6 +109,8 @@ class _EntryPageState extends State<EntryPage> {
       _values[key] = value;
       _dirty = true;
       _errors = Map.of(_errors)..remove(key);
+      if (key == makanKey) _makanTouched = true;
+      if (parcelKeys.contains(key)) _suggest();
     });
   }
 
@@ -133,7 +161,10 @@ class _EntryPageState extends State<EntryPage> {
       if (!mounted) return;
       if (next) {
         setState(() {
+          _previous = [..._previous, saved];
           _values = _initialValues(carry: saved.values);
+          _makanTouched = false;
+          _suggest();
           _errors = {};
           _epoch++;
           _dirty = false;
@@ -210,7 +241,9 @@ class _EntryPageState extends State<EntryPage> {
                     child: KeyedSubtree(
                       key: _anchor(f.key),
                       child: KeyedSubtree(
-                        key: ValueKey('${f.key}#$_epoch'),
+                        key: ValueKey(
+                          '${f.key}#$_epoch#${f.key == makanKey ? _makanEpoch : 0}',
+                        ),
                         child: buildFieldInput(
                           FieldInputArgs(
                             field: f,

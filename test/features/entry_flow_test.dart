@@ -124,4 +124,27 @@ void main() {
     records = await repo.listRecords(landUseTemplateId);
     expect(records, isEmpty);
   });
+
+  testWidgets('Makan بعدی همان قطعه پیشنهاد می‌شود و دستی قابل تغییر است', (tester) async {
+    final repo = await _openTemplate(
+      tester,
+      existing: {'Hoze': '11', 'Block': '01', 'Ghete': '046', 'Makan': '00'},
+    );
+    await _tap(tester, _key('new_record'));
+    String makan() => tester.widget<TextField>(_key('field_Makan')).controller!.text;
+    expect(makan(), '00');
+
+    await _fillIds(tester);
+    await tester.pumpAndSettle();
+    expect(makan(), '01');
+
+    await _tap(tester, _key('save_next_button'));
+    expect(makan(), '02');
+
+    await tester.enterText(_key('field_Makan'), '05');
+    await tester.enterText(_key('field_Block'), '02');
+    await tester.pumpAndSettle();
+    expect(makan(), '05');
+    expect(await repo.countRecords(landUseTemplateId), 2);
+  });
 }
