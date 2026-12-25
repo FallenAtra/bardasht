@@ -31,13 +31,14 @@ const String _seedVersion = '2';
 
 /// قالب‌ها و فهرست‌های پیش‌فرض رو می‌ریزه. فقط وقتی اجرا می‌شه که نسخه الگوها عوض شده باشه
 /// (یا بار اول باشه)، پس اگه کاربر چیزی رو پاک کرد دوباره برنمی‌گرده.
-/// توجه: تا قبل از M3 (ویرایش قالب) کاربر نمی‌تونه الگوها رو عوض کنه، پس بازنویسی امنه.
 Future<void> seedDefaultsIfNeeded(TemplateRepository repo) async {
   if (await repo.getMeta(_seedKey) == _seedVersion) return;
   for (final list in defaultValueLists()) {
     await repo.saveValueList(list);
   }
   for (final template in defaultTemplates()) {
+    // قالبی که کاربر ممکنه ویرایشش کرده باشه بازنویسی نمی‌شه.
+    if (await repo.getTemplate(template.id) != null) continue;
     await repo.saveTemplate(template);
   }
   await repo.setMeta(_seedKey, _seedVersion);

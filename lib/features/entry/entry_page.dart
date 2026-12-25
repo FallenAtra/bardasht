@@ -116,7 +116,12 @@ class _EntryPageState extends State<EntryPage> {
         );
     try {
       final saved = await widget.repository
-          .saveRecord(base.copyWith(values: cleanValues(_values)));
+          .saveRecord(base.copyWith(values: {
+        // مقدار فیلدهایی که از قالب حذف شدن هم نگه داشته می‌شه.
+        for (final e in base.values.entries)
+          if (!_values.containsKey(e.key)) e.key: e.value,
+        ...cleanValues(_values),
+      }));
       if (!mounted) return;
       if (next) {
         setState(() {

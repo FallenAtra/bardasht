@@ -6,6 +6,7 @@ import '../../domain/form_template.dart';
 import '../../domain/value_list.dart';
 import '../entry/entry_page.dart';
 import '../records/records_page.dart';
+import 'template_editor_page.dart';
 
 /// جزئیات یه قالب (ویرایشش توی مرحله M3 میاد) + شروع برداشت و لیست برداشت‌ها.
 class TemplateDetailPage extends StatefulWidget {
@@ -27,7 +28,7 @@ class TemplateDetailPage extends StatefulWidget {
 class _TemplateDetailPageState extends State<TemplateDetailPage> {
   late Future<int> _count;
 
-  FormTemplate get template => widget.template;
+  late FormTemplate template = widget.template;
   Map<String, ValueList> get valueLists => widget.valueLists;
 
   @override
@@ -68,6 +69,20 @@ class _TemplateDetailPageState extends State<TemplateDetailPage> {
     if (mounted) _refreshCount();
   }
 
+  Future<void> _edit() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TemplateEditorPage(
+          repository: widget.repository,
+          template: template,
+          valueLists: valueLists,
+        ),
+      ),
+    );
+    final fresh = await widget.repository.getTemplate(template.id);
+    if (mounted && fresh != null) setState(() => template = fresh);
+  }
+
   String _fieldInfo(FieldDef f) {
     final parts = <String>[f.key, f.type.label];
     if (f.unit != null) parts.add(f.unit!);
@@ -85,7 +100,17 @@ class _TemplateDetailPageState extends State<TemplateDetailPage> {
     };
 
     return Scaffold(
-      appBar: AppBar(title: Text(template.name)),
+      appBar: AppBar(
+        title: Text(template.name),
+        actions: [
+          IconButton(
+            key: const ValueKey('edit_template'),
+            tooltip: 'ویرایش فیلدها',
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: _edit,
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

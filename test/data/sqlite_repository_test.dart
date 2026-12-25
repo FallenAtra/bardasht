@@ -100,7 +100,7 @@ void main() {
     expect(lists['quality']!.provisional, false);
   });
 
-  test('وقتی نسخه الگوها عوض بشه، الگوها دوباره ریخته می‌شن', () async {
+  test('وقتی نسخه الگوها عوض بشه، قالب ویرایش‌شده کاربر دست نمی‌خوره', () async {
     await seedDefaultsIfNeeded(repo);
     await repo.setMeta('seed_version', '1');
     await repo.saveTemplate(
@@ -108,7 +108,7 @@ void main() {
     );
     await seedDefaultsIfNeeded(repo);
     final t = await repo.getTemplate(landUseTemplateId);
-    expect(t!.name, 'برداشت کاربری و ساختمان');
+    expect(t!.name, 'قدیمی');
   });
 
   group('برداشت‌ها', () {

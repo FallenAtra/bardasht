@@ -10,7 +10,7 @@ class HomePage extends StatefulWidget {
 
   final TemplateRepository repository;
 
-  static const String versionLabel = 'نسخه ۰٫۳ - مرحله M2';
+  static const String versionLabel = 'نسخه ۰٫۴ - مرحله M3';
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -37,6 +37,10 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
     );
+    if (!mounted) return;
+    setState(() {
+      _templates = widget.repository.listTemplates();
+    });
   }
 
   @override
