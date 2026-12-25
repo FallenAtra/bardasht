@@ -1,5 +1,6 @@
 import 'package:bardasht/data/template_repository.dart';
 import 'package:bardasht/domain/form_template.dart';
+import 'package:bardasht/domain/project.dart';
 import 'package:bardasht/domain/record_data.dart';
 import 'package:bardasht/domain/value_list.dart';
 
@@ -10,6 +11,7 @@ class InMemoryRepository implements TemplateRepository {
   final Map<String, String> _meta = {};
   final Map<int, RecordData> _records = {};
   int _nextId = 1;
+  final Map<String, Project> _projects = {};
 
   @override
   Future<List<FormTemplate>> listTemplates() async => _templates.values.toList();
@@ -36,8 +38,24 @@ class InMemoryRepository implements TemplateRepository {
   }
 
   @override
-  Future<List<RecordData>> listRecords(String templateId) async {
-    final list = _records.values.where((r) => r.templateId == templateId).toList();
+  Future<List<Project>> listProjects() async => _projects.values.toList();
+
+  @override
+  Future<void> saveProject(Project project) async {
+    _projects[project.id] = project;
+  }
+
+  @override
+  Future<void> deleteProject(String id) async {
+    _projects.remove(id);
+  }
+
+  @override
+  Future<List<RecordData>> listRecords(String templateId, {String? projectId}) async {
+    final list = _records.values
+        .where((r) => r.templateId == templateId)
+        .where((r) => projectId == null || r.projectId == projectId)
+        .toList();
     list.sort((a, b) => (b.id ?? 0).compareTo(a.id ?? 0));
     return list;
   }

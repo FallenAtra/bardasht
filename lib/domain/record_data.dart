@@ -3,6 +3,7 @@
 class RecordData {
   const RecordData({
     this.id,
+    this.projectId,
     required this.templateId,
     required this.values,
     required this.createdAt,
@@ -12,6 +13,9 @@ class RecordData {
   /// تا وقتی ذخیره نشده null هست.
   final int? id;
   final String templateId;
+
+  /// null یعنی برداشت بدون پروژه.
+  final String? projectId;
   final Map<String, String> values;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -23,6 +27,7 @@ class RecordData {
   }) =>
       RecordData(
         id: id ?? this.id,
+        projectId: projectId,
         templateId: templateId,
         values: values ?? this.values,
         createdAt: createdAt,

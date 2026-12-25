@@ -1,4 +1,5 @@
 import '../domain/form_template.dart';
+import '../domain/project.dart';
 import '../domain/record_data.dart';
 import '../domain/value_list.dart';
 import '../presets/default_templates.dart';
@@ -14,7 +15,12 @@ abstract class TemplateRepository {
   Future<List<ValueList>> listValueLists();
   Future<void> saveValueList(ValueList list);
 
-  Future<List<RecordData>> listRecords(String templateId);
+  Future<List<Project>> listProjects();
+  Future<void> saveProject(Project project);
+  Future<void> deleteProject(String id);
+
+  /// همه برداشت‌های یه قالب، یا اگه [projectId] داده بشه فقط مال اون پروژه.
+  Future<List<RecordData>> listRecords(String templateId, {String? projectId});
   Future<RecordData?> getRecord(int id);
 
   /// ذخیره (جدید یا ویرایش). رکورد ذخیره‌شده، با شناسه، برمی‌گرده.

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/template_repository.dart';
 import '../../domain/form_template.dart';
+import '../../domain/project.dart';
 import '../../domain/record_data.dart';
 import '../../domain/record_validation.dart';
 import '../../domain/value_list.dart';
@@ -16,7 +17,11 @@ class EntryPage extends StatefulWidget {
     required this.template,
     required this.valueLists,
     this.record,
+    this.project,
   });
+
+  /// برداشت جدید توی این پروژه ثبت می‌شه و مقدارهای ثابتش خودکار پر می‌شن.
+  final Project? project;
 
   final TemplateRepository repository;
   final FormTemplate template;
@@ -60,6 +65,8 @@ class _EntryPageState extends State<EntryPage> {
     for (final f in widget.template.allFields) {
       if (existing != null) {
         out[f.key] = existing[f.key];
+      } else if (widget.project?.fixedValues[f.key] != null) {
+        out[f.key] = widget.project!.fixedValues[f.key];
       } else if (carry != null && f.carryOver && carry[f.key] != null) {
         out[f.key] = carry[f.key];
       } else {
@@ -110,6 +117,7 @@ class _EntryPageState extends State<EntryPage> {
     final base = widget.record ??
         RecordData(
           templateId: widget.template.id,
+          projectId: widget.project?.id,
           values: const {},
           createdAt: now,
           updatedAt: now,
@@ -194,7 +202,9 @@ class _EntryPageState extends State<EntryPage> {
                   padding: const EdgeInsets.only(top: 4, bottom: 12),
                   child: Text(section.title, style: theme.textTheme.titleMedium),
                 ),
-                for (final f in section.fields)
+                // فیلدهای ثابت پروژه موقع ثبت جدید نشون داده نمی‌شن.
+                for (final f in section.fields.where((f) =>
+                    _isEdit || widget.project?.fixedValues[f.key] == null))
                   Padding(
                     padding: const EdgeInsets.only(bottom: 16),
                     child: KeyedSubtree(

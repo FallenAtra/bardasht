@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../data/template_repository.dart';
 import '../../domain/form_template.dart';
+import '../../domain/project.dart';
 import '../../domain/template_editing.dart';
+import '../../domain/value_list.dart';
+import '../projects/project_form_page.dart';
+import '../records/records_page.dart';
 import '../templates/template_detail_page.dart';
 import 'name_dialog.dart';
 
@@ -12,7 +16,7 @@ class HomePage extends StatefulWidget {
 
   final TemplateRepository repository;
 
-  static const String versionLabel = 'نسخه ۰٫۵ - مرحله M3';
+  static const String versionLabel = 'نسخه ۰٫۶ - مرحله M4';
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -21,10 +25,18 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   late Future<List<FormTemplate>> _templates;
 
+  List<Project> _projects = const [];
+
+  Future<void> _loadProjects() async {
+    final projects = await widget.repository.listProjects();
+    if (mounted) setState(() => _projects = projects);
+  }
+
   @override
   void initState() {
     super.initState();
     _templates = widget.repository.listTemplates();
+    _loadProjects();
   }
 
   Future<void> _open(FormTemplate template) async {
@@ -46,6 +58,46 @@ class _HomePageState extends State<HomePage> {
     setState(() {
       _templates = widget.repository.listTemplates();
     });
+    _loadProjects();
+  }
+
+  Future<Map<String, ValueList>> _valueLists() async => {
+        for (final l in await widget.repository.listValueLists()) l.id: l,
+      };
+
+  Future<void> _openProject(Project project, List<FormTemplate> templates) async {
+    final template = templates.where((t) => t.id == project.templateId).firstOrNull;
+    if (template == null) return;
+    final lists = await _valueLists();
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RecordsPage(
+          repository: widget.repository,
+          template: template,
+          valueLists: lists,
+          project: project,
+        ),
+      ),
+    );
+    if (mounted) _reload();
+  }
+
+  Future<void> _newProject(List<FormTemplate> templates) async {
+    final lists = await _valueLists();
+    if (!mounted) return;
+    final project = await Navigator.of(context).push(
+      MaterialPageRoute<Project>(
+        builder: (_) => ProjectFormPage(
+          repository: widget.repository,
+          templates: templates,
+          valueLists: lists,
+        ),
+      ),
+    );
+    if (!mounted || project == null) return;
+    _reload();
+    await _openProject(project, templates);
   }
 
   String _newId() => 'tpl_${DateTime.now().microsecondsSinceEpoch}';
@@ -86,7 +138,14 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _delete(FormTemplate t) async {
     final count = await widget.repository.countRecords(t.id);
+    final used = (await widget.repository.listProjects()).any((p) => p.templateId == t.id);
     if (!mounted) return;
+    if (count == 0 && used) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('یه پروژه از این قالب استفاده می‌کنه. اول پروژه رو پاک کن.'),
+      ));
+      return;
+    }
     if (count > 0) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text('این قالب $count برداشت داره. اول اونا رو پاک کن.'),
@@ -152,6 +211,29 @@ class _HomePageState extends State<HomePage> {
                 style: theme.textTheme.bodyMedium,
               ),
               const SizedBox(height: 16),
+              Text('پروژه‌ها', style: theme.textTheme.titleMedium),
+              const SizedBox(height: 8),
+              for (final p in _projects)
+                Card(
+                  child: ListTile(
+                    key: ValueKey('project_${p.id}'),
+                    title: Text(p.name),
+                    subtitle: Text(templates
+                            .where((t) => t.id == p.templateId)
+                            .firstOrNull
+                            ?.name ??
+                        ''),
+                    trailing: const Icon(Icons.chevron_left),
+                    onTap: () => _openProject(p, templates),
+                  ),
+                ),
+              FilledButton.icon(
+                key: const ValueKey('new_project'),
+                onPressed: templates.isEmpty ? null : () => _newProject(templates),
+                icon: const Icon(Icons.add),
+                label: const Text('پروژه جدید'),
+              ),
+              const SizedBox(height: 24),
               Text('قالب‌های فرم', style: theme.textTheme.titleMedium),
               const SizedBox(height: 8),
               if (templates.isEmpty)
@@ -182,12 +264,6 @@ class _HomePageState extends State<HomePage> {
                 onPressed: _create,
                 icon: const Icon(Icons.post_add),
                 label: const Text('قالب جدید'),
-              ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: null,
-                icon: const Icon(Icons.add),
-                label: const Text('پروژه جدید (به‌زودی)'),
               ),
               const SizedBox(height: 16),
               Center(

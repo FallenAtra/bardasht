@@ -13,6 +13,7 @@ import 'package:bardasht/data/template_repository.dart';
 import 'package:bardasht/domain/field_def.dart';
 import 'package:bardasht/domain/field_type.dart';
 import 'package:bardasht/domain/form_template.dart';
+import 'package:bardasht/domain/project.dart';
 import 'package:bardasht/domain/record_data.dart';
 import 'package:bardasht/presets/default_templates.dart';
 
@@ -193,5 +194,31 @@ void main() {
     expect(saved.id, isNotNull);
     expect(await r.getMeta('seed_version'), '1');
     await upgraded.close();
+  });
+
+  test('پروژه ذخیره می‌شود و برداشت‌ها بر اساس پروژه فیلتر می‌شوند', () async {
+    await repo.saveProject(const Project(
+      id: 'p1',
+      name: 'بلوک یک',
+      templateId: 't',
+      fixedValues: {'Hoze': '11'},
+    ));
+    expect((await repo.listProjects()).single.fixedValues, {'Hoze': '11'});
+
+    final now = DateTime.now();
+    for (final projectId in ['p1', null]) {
+      await repo.saveRecord(RecordData(
+        templateId: 't',
+        projectId: projectId,
+        values: const {'A': '1'},
+        createdAt: now,
+        updatedAt: now,
+      ));
+    }
+    expect((await repo.listRecords('t')).length, 2);
+    expect((await repo.listRecords('t', projectId: 'p1')).single.projectId, 'p1');
+
+    await repo.deleteProject('p1');
+    expect(await repo.listProjects(), isEmpty);
   });
 }

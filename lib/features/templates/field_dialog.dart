@@ -30,6 +30,7 @@ class _FieldDialogState extends State<FieldDialog> {
   late String? _listId = widget.field?.valueListId;
   late bool _required = widget.field?.isRequired ?? false;
   late bool _carry = widget.field?.carryOver ?? false;
+  late bool _fixed = widget.field?.fixedPerProject ?? false;
   String? _error;
 
   bool get _isEdit => widget.field != null;
@@ -68,7 +69,7 @@ class _FieldDialogState extends State<FieldDialog> {
       carryOver: _carry,
       valueListId: _type.usesValueList ? _listId : null,
       defaultValue: old?.defaultValue,
-      fixedPerProject: old?.fixedPerProject ?? false,
+      fixedPerProject: _fixed,
       unit: old?.unit,
       hint: old?.hint,
     ));
@@ -131,6 +132,12 @@ class _FieldDialogState extends State<FieldDialog> {
             title: const Text('توی «ذخیره و بعدی» بمونه'),
             value: _carry,
             onChanged: (v) => setState(() => _carry = v),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('ثابت برای کل پروژه'),
+            value: _fixed,
+            onChanged: (v) => setState(() => _fixed = v),
           ),
           if (_error != null)
             Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),

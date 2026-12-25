@@ -24,17 +24,6 @@ void main() {
     expect(direction, TextDirection.rtl);
   });
 
-  testWidgets('دکمه پروژه جدید هنوز غیرفعال است', (tester) async {
-    await tester.pumpWidget(BardashtApp(repository: await _seededRepo()));
-    await tester.pumpAndSettle();
-
-    expect(find.text('پروژه جدید (به‌زودی)'), findsOneWidget);
-    // FilledButton.icon یک زیرکلاس خصوصی می‌سازد، پس با شرط is جستجو می‌کنیم.
-    final finder = find.byWidgetPredicate((w) => w is FilledButton);
-    expect(finder, findsOneWidget);
-    expect(tester.widget<FilledButton>(finder).onPressed, isNull);
-  });
-
   testWidgets('قالب پیش‌فرض توی لیست هست و جزئیاتش باز می‌شود', (tester) async {
     await tester.pumpWidget(BardashtApp(repository: await _seededRepo()));
     await tester.pumpAndSettle();

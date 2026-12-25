@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import '../../core/dates.dart';
 import '../../data/template_repository.dart';
 import '../../domain/form_template.dart';
+import '../../domain/project.dart';
 import '../../domain/record_data.dart';
 import '../../domain/record_display.dart';
 import '../../domain/value_list.dart';
 import '../entry/entry_page.dart';
+import '../projects/project_form_page.dart';
 
 /// لیست برداشت‌های ثبت‌شده برای یک قالب؛ با ویرایش و حذف.
 class RecordsPage extends StatefulWidget {
@@ -15,7 +17,11 @@ class RecordsPage extends StatefulWidget {
     required this.repository,
     required this.template,
     required this.valueLists,
+    this.project,
   });
+
+  /// اگه داده بشه، صفحه همون پروژه‌ست.
+  final Project? project;
 
   final TemplateRepository repository;
   final FormTemplate template;
@@ -27,16 +33,53 @@ class RecordsPage extends StatefulWidget {
 
 class _RecordsPageState extends State<RecordsPage> {
   late Future<List<RecordData>> _records;
+  late Project? _project = widget.project;
+
+  Future<List<RecordData>> _load() =>
+      widget.repository.listRecords(widget.template.id, projectId: _project?.id);
+
+  Future<void> _editProject() async {
+    final saved = await Navigator.of(context).push(
+      MaterialPageRoute<Project>(
+        builder: (_) => ProjectFormPage(
+          repository: widget.repository,
+          templates: [widget.template],
+          valueLists: widget.valueLists,
+          project: _project,
+        ),
+      ),
+    );
+    if (mounted && saved != null) setState(() => _project = saved);
+  }
+
+  Future<void> _deleteProject() async {
+    final records = await _load();
+    if (!mounted) return;
+    if (records.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('این پروژه برداشت داره. اول اونا رو پاک کن.'),
+      ));
+      return;
+    }
+    await widget.repository.deleteProject(_project!.id);
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  String _fixedSummary(Project p) => [
+        for (final f in widget.template.allFields)
+          if (p.fixedValues[f.key] != null)
+            '${f.label}: ${displayValue(f, p.fixedValues[f.key]!, widget.valueLists)}',
+      ].join(' · ');
 
   @override
   void initState() {
     super.initState();
-    _records = widget.repository.listRecords(widget.template.id);
+    _records = _load();
   }
 
   void _reload() {
     setState(() {
-      _records = widget.repository.listRecords(widget.template.id);
+      _records = _load();
     });
   }
 
@@ -48,6 +91,7 @@ class _RecordsPageState extends State<RecordsPage> {
           template: widget.template,
           valueLists: widget.valueLists,
           record: record,
+          project: _project,
         ),
       ),
     );
@@ -102,7 +146,33 @@ class _RecordsPageState extends State<RecordsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('برداشت‌ها: ${widget.template.name}')),
+      appBar: AppBar(
+        title: Text(_project?.name ?? 'برداشت‌ها: ${widget.template.name}'),
+        actions: [
+          if (_project != null) ...[
+            IconButton(
+              key: const ValueKey('edit_project'),
+              tooltip: 'تنظیمات پروژه',
+              icon: const Icon(Icons.tune),
+              onPressed: _editProject,
+            ),
+            IconButton(
+              key: const ValueKey('delete_project'),
+              tooltip: 'حذف پروژه',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: _deleteProject,
+            ),
+          ],
+        ],
+      ),
+      bottomNavigationBar: _project == null || _fixedSummary(_project!).isEmpty
+          ? null
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Text(_fixedSummary(_project!), textAlign: TextAlign.center),
+              ),
+            ),
       floatingActionButton: FloatingActionButton.extended(
         key: const ValueKey('fab_new_record'),
         onPressed: () => _openEntry(),

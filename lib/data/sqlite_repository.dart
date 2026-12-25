@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 
 import '../domain/form_template.dart';
+import '../domain/project.dart';
 import '../domain/record_data.dart';
 import '../domain/value_list.dart';
 import 'template_repository.dart';
@@ -71,11 +72,36 @@ class SqliteRepository implements TemplateRepository {
   }
 
   @override
-  Future<List<RecordData>> listRecords(String templateId) async {
+  Future<List<Project>> listProjects() async {
+    final rows = await _db.query('projects', orderBy: 'updated_at DESC');
+    return rows
+        .map((r) => Project.fromJson(
+            jsonDecode(r['json'] as String) as Map<String, dynamic>))
+        .toList();
+  }
+
+  @override
+  Future<void> saveProject(Project project) async {
+    await _db.insert(
+      'projects',
+      {'id': project.id, 'json': jsonEncode(project.toJson()), 'updated_at': _now},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  @override
+  Future<void> deleteProject(String id) async {
+    await _db.delete('projects', where: 'id = ?', whereArgs: [id]);
+  }
+
+  @override
+  Future<List<RecordData>> listRecords(String templateId, {String? projectId}) async {
     final rows = await _db.query(
       'records',
-      where: 'template_id = ?',
-      whereArgs: [templateId],
+      where: projectId == null
+          ? 'template_id = ?'
+          : 'template_id = ? AND project_id = ?',
+      whereArgs: [templateId, if (projectId != null) projectId],
       orderBy: 'updated_at DESC, id DESC',
     );
     return rows.map(_recordFromRow).toList();
@@ -96,6 +122,7 @@ class SqliteRepository implements TemplateRepository {
     if (id == null) {
       final newId = await _db.insert('records', {
         'template_id': record.templateId,
+        'project_id': record.projectId,
         'json': json,
         'created_at': record.createdAt.millisecondsSinceEpoch,
         'updated_at': now.millisecondsSinceEpoch,
@@ -146,6 +173,7 @@ class SqliteRepository implements TemplateRepository {
     return RecordData(
       id: row['id'] as int,
       templateId: row['template_id'] as String,
+      projectId: row['project_id'] as String?,
       values: raw.map((k, v) => MapEntry(k, v as String)),
       createdAt: DateTime.fromMillisecondsSinceEpoch(row['created_at'] as int),
       updatedAt: DateTime.fromMillisecondsSinceEpoch(row['updated_at'] as int),
