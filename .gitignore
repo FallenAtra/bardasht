@@ -23,5 +23,7 @@ web/
 # راز و کلید
 *.jks
 *.keystore
+*.p12
+secrets.txt
 key.properties
 .env

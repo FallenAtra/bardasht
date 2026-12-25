@@ -27,6 +27,17 @@ jobs:
 
       # پوشه android در مخزن نیست؛ هر بار از قالب رسمی Flutter ساخته می‌شود
       # و فقط تنظیمات لازم (حداقل اندروید ۸ و نام برنامه) روی آن اعمال می‌شود.
+      - name: Prepare signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/bardasht.p12"
+            echo "BARDASHT_KEYSTORE=$RUNNER_TEMP/bardasht.p12" >> "$GITHUB_ENV"
+          else
+            echo "::warning::KEYSTORE_BASE64 is not set; signing with a temporary debug key."
+          fi
+
       - name: Generate Android project
         run: bash tool/setup_android.sh
 
@@ -44,7 +55,14 @@ jobs:
         run: flutter test
 
       - name: Build APK
+        env:
+          BARDASHT_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: flutter build apk --release --split-per-abi
+
+      - name: Show signing certificate
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
 
       - name: Upload APKs
         uses: actions/upload-artifact@v4

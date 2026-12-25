@@ -23,4 +23,32 @@ fi
 sed -i "s/android:label=\"[^\"]*\"/android:label=\"${APP_LABEL}\"/" android/app/src/main/AndroidManifest.xml
 grep -q "android:label=\"${APP_LABEL}\"" android/app/src/main/AndroidManifest.xml
 
+# امضای ثابت: فقط وقتی کلید در دسترسه (GitHub Secrets). وگرنه همون کلید debug.
+if [ -n "${BARDASHT_KEYSTORE:-}" ]; then
+  if [ ! -f android/app/build.gradle.kts ]; then
+    echo "خطا: build.gradle.kts پیدا نشد؛ امضا تنظیم نشد." >&2
+    exit 1
+  fi
+  cat >> android/app/build.gradle.kts <<'GRADLE'
+
+android {
+    signingConfigs {
+        create("stable") {
+            storeFile = file(System.getenv("BARDASHT_KEYSTORE"))
+            storeType = "pkcs12"
+            storePassword = System.getenv("BARDASHT_KEYSTORE_PASSWORD")
+            keyAlias = "bardasht"
+            keyPassword = System.getenv("BARDASHT_KEYSTORE_PASSWORD")
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("stable")
+        }
+    }
+}
+GRADLE
+  echo "امضا با کلید ثابت تنظیم شد."
+fi
+
 echo "android/ آماده شد (minSdk=${MIN_SDK})."
