@@ -6,6 +6,7 @@ import '../../domain/form_template.dart';
 import '../../domain/template_editing.dart';
 import '../../domain/value_list.dart';
 import 'field_dialog.dart';
+import 'value_lists_page.dart';
 
 /// ویرایش بخش‌ها و فیلدهای قالب. هر تغییر همون لحظه ذخیره می‌شه.
 class TemplateEditorPage extends StatefulWidget {
@@ -26,6 +27,17 @@ class TemplateEditorPage extends StatefulWidget {
 
 class _TemplateEditorPageState extends State<TemplateEditorPage> {
   late FormTemplate _template = widget.template;
+  late Map<String, ValueList> _lists = widget.valueLists;
+
+  Future<void> _openLists() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ValueListsPage(repository: widget.repository),
+      ),
+    );
+    final lists = await widget.repository.listValueLists();
+    if (mounted) setState(() => _lists = {for (final l in lists) l.id: l});
+  }
 
   Future<void> _apply(FormTemplate next) async {
     setState(() => _template = next);
@@ -35,7 +47,7 @@ class _TemplateEditorPageState extends State<TemplateEditorPage> {
   Future<FieldDef?> _askField([FieldDef? field]) => showDialog<FieldDef>(
         context: context,
         builder: (_) => FieldDialog(
-          valueLists: widget.valueLists,
+          valueLists: _lists,
           takenKeys: {for (final f in _template.allFields) f.key.toLowerCase()},
           field: field,
         ),
@@ -101,7 +113,17 @@ class _TemplateEditorPageState extends State<TemplateEditorPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('ویرایش فیلدها')),
+      appBar: AppBar(
+        title: const Text('ویرایش فیلدها'),
+        actions: [
+          IconButton(
+            key: const ValueKey('edit_lists'),
+            tooltip: 'فهرست کدها',
+            icon: const Icon(Icons.list_alt),
+            onPressed: _openLists,
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [

@@ -29,7 +29,7 @@ class _TemplateDetailPageState extends State<TemplateDetailPage> {
   late Future<int> _count;
 
   late FormTemplate template = widget.template;
-  Map<String, ValueList> get valueLists => widget.valueLists;
+  late Map<String, ValueList> valueLists = widget.valueLists;
 
   @override
   void initState() {
@@ -80,7 +80,13 @@ class _TemplateDetailPageState extends State<TemplateDetailPage> {
       ),
     );
     final fresh = await widget.repository.getTemplate(template.id);
-    if (mounted && fresh != null) setState(() => template = fresh);
+    final lists = await widget.repository.listValueLists();
+    if (mounted && fresh != null) {
+      setState(() {
+        template = fresh;
+        valueLists = {for (final l in lists) l.id: l};
+      });
+    }
   }
 
   String _fieldInfo(FieldDef f) {

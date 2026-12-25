@@ -33,7 +33,9 @@ const String _seedVersion = '2';
 /// (یا بار اول باشه)، پس اگه کاربر چیزی رو پاک کرد دوباره برنمی‌گرده.
 Future<void> seedDefaultsIfNeeded(TemplateRepository repo) async {
   if (await repo.getMeta(_seedKey) == _seedVersion) return;
+  final existing = {for (final l in await repo.listValueLists()) l.id};
   for (final list in defaultValueLists()) {
+    if (existing.contains(list.id)) continue;
     await repo.saveValueList(list);
   }
   for (final template in defaultTemplates()) {
