@@ -1,6 +1,7 @@
 import '../core/dates.dart';
 import 'field_type.dart';
 import 'form_template.dart';
+import 'geo_point.dart';
 import 'value_list.dart';
 
 /// جداکننده کدها توی فیلد چندانتخابی.
@@ -44,6 +45,8 @@ Map<String, String> validateRecord(
         if (v != '0' && v != '1') errors[f.key] = 'فقط بله یا نه';
       case FieldType.date:
         if (parseIsoDate(v) == null) errors[f.key] = 'تاریخ درست نیست';
+      case FieldType.location:
+        if (GeoPoint.tryParse(v) == null) errors[f.key] = 'موقعیت درست نیست';
       case FieldType.text:
       case FieldType.code:
         break;

@@ -23,6 +23,11 @@ fi
 sed -i "s/android:label=\"[^\"]*\"/android:label=\"${APP_LABEL}\"/" android/app/src/main/AndroidManifest.xml
 grep -q "android:label=\"${APP_LABEL}\"" android/app/src/main/AndroidManifest.xml
 
+# اجازه موقعیت (GPS)
+MANIFEST=android/app/src/main/AndroidManifest.xml
+sed -i 's|<application|<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n    <application|' "$MANIFEST"
+grep -q "ACCESS_FINE_LOCATION" "$MANIFEST"
+
 # امضای ثابت: فقط وقتی کلید در دسترسه (GitHub Secrets). وگرنه همون کلید debug.
 if [ -n "${BARDASHT_KEYSTORE:-}" ]; then
   if [ ! -f android/app/build.gradle.kts ]; then

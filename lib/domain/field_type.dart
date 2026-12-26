@@ -7,7 +7,8 @@ enum FieldType {
   singleChoice('singleChoice', 'انتخاب تکی'),
   multiChoice('multiChoice', 'انتخاب چندتایی'),
   yesNo('yesNo', 'بله/خیر'),
-  date('date', 'تاریخ');
+  date('date', 'تاریخ'),
+  location('location', 'موقعیت GPS');
 
   const FieldType(this.id, this.label);
 
