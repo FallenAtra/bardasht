@@ -7,6 +7,7 @@ import '../../domain/project.dart';
 import '../../domain/record_data.dart';
 import '../../domain/record_display.dart';
 import '../../domain/value_list.dart';
+import '../../export/share_export.dart';
 import '../entry/entry_page.dart';
 import '../projects/project_form_page.dart';
 
@@ -63,6 +64,26 @@ class _RecordsPageState extends State<RecordsPage> {
     }
     await widget.repository.deleteProject(_project!.id);
     if (mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _export() async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final records = await _load();
+      if (records.isEmpty) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('هنوز برداشتی برای خروجی نداری.')),
+        );
+        return;
+      }
+      await shareExport(
+        buildExportFiles(widget.template, records, DateTime.now()),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('خروجی گرفته نشد. دوباره امتحان کن.')),
+      );
+    }
   }
 
   String _fixedSummary(Project p) => [
@@ -149,6 +170,12 @@ class _RecordsPageState extends State<RecordsPage> {
       appBar: AppBar(
         title: Text(_project?.name ?? 'برداشت‌ها: ${widget.template.name}'),
         actions: [
+          IconButton(
+            key: const ValueKey('export_records'),
+            tooltip: 'خروجی CSV',
+            icon: const Icon(Icons.share),
+            onPressed: _export,
+          ),
           if (_project != null) ...[
             IconButton(
               key: const ValueKey('edit_project'),
