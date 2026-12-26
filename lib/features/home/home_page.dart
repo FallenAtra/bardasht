@@ -8,6 +8,7 @@ import '../../domain/project.dart';
 import '../../domain/template_editing.dart';
 import '../../domain/value_list.dart';
 import '../../export/share_export.dart';
+import '../game/game_page.dart';
 import '../help/help_page.dart';
 import '../projects/project_form_page.dart';
 import '../records/records_page.dart';
@@ -21,7 +22,7 @@ class HomePage extends StatefulWidget {
 
   final TemplateRepository repository;
 
-  static const String versionLabel = 'نسخه ۰٫۱۶ - مرحله M7';
+  static const String versionLabel = 'نسخه ۰٫۱۷ - مرحله M9';
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -370,6 +371,20 @@ class _HomePageState extends State<HomePage> {
                 onPressed: _create,
                 icon: const Icon(Icons.post_add),
                 label: const Text('قالب جدید'),
+              ),
+              const SizedBox(height: 24),
+              Card(
+                child: ListTile(
+                  key: const ValueKey('game_button'),
+                  leading: const Icon(Icons.extension_outlined),
+                  title: const Text('زنگ تفریح'),
+                  subtitle: const Text('کاربری پازلی، ۳۰ ثانیه'),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => GamePage(repository: widget.repository),
+                    ),
+                  ),
+                ),
               ),
               const SizedBox(height: 16),
               Center(
