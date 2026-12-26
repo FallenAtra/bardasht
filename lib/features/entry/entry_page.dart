@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import '../../data/template_repository.dart';
 import '../../domain/field_def.dart';
+import '../../domain/field_type.dart';
 import '../../domain/floor_group.dart';
 import '../../domain/form_template.dart';
 import '../../domain/makan_suggestion.dart';
@@ -107,6 +108,8 @@ class _EntryPageState extends State<EntryPage> {
       };
       for (final f in fields) {
         if (closed.contains(f.key)) continue;
+        // GPS و عکس اختیاری حساب می‌شن و روی نوار اثری ندارن.
+        if (f.type == FieldType.location || f.type == FieldType.photo) continue;
         total++;
         if (_values[f.key]?.trim().isNotEmpty ?? false) filled++;
       }
