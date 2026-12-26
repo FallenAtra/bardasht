@@ -41,7 +41,7 @@ class ThemePage extends StatelessWidget {
               SwitchListTile(
                 key: const ValueKey('sun_switch'),
                 title: const Text('حالت آفتاب'),
-                subtitle: const Text('از دکمه خورشید توی صفحه ثبت هم می‌شه'),
+                subtitle: const Text('این گزینه توی صفحه ثبت برداشتا هم هست'),
                 value: settings.sun,
                 onChanged: (v) => apply(settings.copyWith(sun: v)),
               ),
