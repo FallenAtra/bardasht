@@ -83,6 +83,8 @@ void main() {
     final repo = await _openTemplate(tester);
     await _tap(tester, _key('new_record'));
     await _fillIds(tester);
+    expect(_key('field_L_0'), findsNothing);
+    await _tap(tester, _key('add_floor_0'));
     await _tap(tester, _key('field_L_0'));
     await tester.enterText(_key('picker_search'), '۱۰');
     await tester.pumpAndSettle();
@@ -146,5 +148,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(makan(), '05');
     expect(await repo.countRecords(landUseTemplateId), 2);
+  });
+
+  testWidgets('اضافه و حذف طبقه، مقدارش را هم پاک می‌کند', (tester) async {
+    final repo = await _openTemplate(tester);
+    await _tap(tester, _key('new_record'));
+    await _fillIds(tester);
+    await _tap(tester, _key('add_floor_1'));
+    await tester.enterText(_key('field_T_1'), '2');
+    await tester.pump();
+    await _tap(tester, _key('delete_floor_1'));
+    expect(_key('field_T_1'), findsNothing);
+    await _tap(tester, _key('save_button'));
+
+    final saved = (await repo.listRecords(landUseTemplateId)).single;
+    expect(saved.values.containsKey('T_1'), false);
   });
 }

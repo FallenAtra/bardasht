@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../data/template_repository.dart';
+import '../../domain/field_def.dart';
+import '../../domain/floor_group.dart';
 import '../../domain/form_template.dart';
 import '../../domain/makan_suggestion.dart';
 import '../../domain/project.dart';
@@ -9,6 +11,7 @@ import '../../domain/record_validation.dart';
 import '../../domain/value_list.dart';
 import '../../field_types/field_input.dart';
 import '../../field_types/registry.dart';
+import 'floor_group.dart';
 
 /// صفحه پر کردن فرم (برداشت جدید یا ویرایش). نتیجه true یعنی چیزی ذخیره شد.
 class EntryPage extends StatefulWidget {
@@ -47,6 +50,65 @@ class _EntryPageState extends State<EntryPage> {
   bool _saving = false;
 
   bool get _isEdit => widget.record != null;
+
+  /// طبقه‌هایی که کاربر اضافه کرده (هنوز ممکنه خالی باشن).
+  final Set<String> _openFloors = {};
+
+  bool _isFloorOpen(FloorPair floor) =>
+      _openFloors.contains(floor.suffix) ||
+      [floor.use, floor.count].any((f) =>
+          f.isRequired || _values[f.key] != null || _errors[f.key] != null);
+
+  void _removeFloor(FloorPair floor) {
+    _openFloors.remove(floor.suffix);
+    _set(floor.use.key, null);
+    _set(floor.count.key, null);
+  }
+
+  Widget _field(FieldDef f) => Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: KeyedSubtree(
+          key: _anchor(f.key),
+          child: KeyedSubtree(
+            key: ValueKey(
+              '${f.key}#$_epoch#${f.key == makanKey ? _makanEpoch : 0}',
+            ),
+            child: buildFieldInput(
+              FieldInputArgs(
+                field: f,
+                value: _values[f.key],
+                onChanged: (v) => _set(f.key, v),
+                valueList: widget.valueLists[f.valueListId],
+                errorText: _errors[f.key],
+              ),
+            ),
+          ),
+        ),
+      );
+
+  List<Widget> _sectionBody(SectionDef section) {
+    // فیلدهای ثابت پروژه موقع ثبت جدید نشون داده نمی‌شن.
+    final fields = [
+      for (final f in section.fields)
+        if (_isEdit || widget.project?.fixedValues[f.key] == null) f,
+    ];
+    final floors = floorPairs(fields);
+    final grouped = {
+      for (final p in floors) ...[p.use.key, p.count.key],
+    };
+    return [
+      for (final f in fields)
+        if (!grouped.contains(f.key)) _field(f),
+      if (floors.isNotEmpty)
+        FloorGroup(
+          floors: floors,
+          isOpen: _isFloorOpen,
+          buildField: _field,
+          onAdd: (p) => setState(() => _openFloors.add(p.suffix)),
+          onRemove: _removeFloor,
+        ),
+    ];
+  }
 
   /// برداشت‌های قبلی، برای پیشنهاد شماره Makan.
   List<RecordData> _previous = [];
@@ -164,6 +226,7 @@ class _EntryPageState extends State<EntryPage> {
           _previous = [..._previous, saved];
           _values = _initialValues(carry: saved.values);
           _makanTouched = false;
+          _openFloors.clear();
           _suggest();
           _errors = {};
           _epoch++;
@@ -233,29 +296,7 @@ class _EntryPageState extends State<EntryPage> {
                   padding: const EdgeInsets.only(top: 4, bottom: 12),
                   child: Text(section.title, style: theme.textTheme.titleMedium),
                 ),
-                // فیلدهای ثابت پروژه موقع ثبت جدید نشون داده نمی‌شن.
-                for (final f in section.fields.where((f) =>
-                    _isEdit || widget.project?.fixedValues[f.key] == null))
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    child: KeyedSubtree(
-                      key: _anchor(f.key),
-                      child: KeyedSubtree(
-                        key: ValueKey(
-                          '${f.key}#$_epoch#${f.key == makanKey ? _makanEpoch : 0}',
-                        ),
-                        child: buildFieldInput(
-                          FieldInputArgs(
-                            field: f,
-                            value: _values[f.key],
-                            onChanged: (v) => _set(f.key, v),
-                            valueList: widget.valueLists[f.valueListId],
-                            errorText: _errors[f.key],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                ..._sectionBody(section),
               ],
             ],
           ),
