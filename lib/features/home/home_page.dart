@@ -22,7 +22,7 @@ class HomePage extends StatefulWidget {
 
   final TemplateRepository repository;
 
-  static const String versionLabel = 'نسخه ۰٫۱۷ - مرحله M9';
+  static const String versionLabel = 'نسخه ۰٫۱۸ - مرحله M9';
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -373,12 +373,13 @@ class _HomePageState extends State<HomePage> {
                 label: const Text('قالب جدید'),
               ),
               const SizedBox(height: 24),
+              Text('حوصلت سر رفته؟', style: theme.textTheme.titleMedium),
+              const SizedBox(height: 8),
               Card(
                 child: ListTile(
                   key: const ValueKey('game_button'),
                   leading: const Icon(Icons.extension_outlined),
-                  title: const Text('زنگ تفریح'),
-                  subtitle: const Text('کاربری پازلی، ۳۰ ثانیه'),
+                  title: const Text('کاربری پازلی'),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => GamePage(repository: widget.repository),

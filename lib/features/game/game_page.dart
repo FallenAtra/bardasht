@@ -3,10 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/template_repository.dart';
 import 'zoning_game.dart';
 
-const String gameBestKey = 'game_best';
-const Duration gameDuration = Duration(seconds: 30);
-
-/// یه دور ۳۰ ثانیه‌ای. ساعت با اولین حرکت راه میفته.
+/// بدون ساعت؛ امتیاز کل و جدول نیمه‌کاره بعد از هر حرکت ذخیره می‌شه.
 class GamePage extends StatefulWidget {
   const GamePage({super.key, required this.repository});
 
@@ -16,65 +13,40 @@ class GamePage extends StatefulWidget {
   State<GamePage> createState() => _GamePageState();
 }
 
-class _GamePageState extends State<GamePage>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _clock =
-      AnimationController(vsync: this, duration: gameDuration)
-        ..addStatusListener((s) {
-          if (s == AnimationStatus.completed) _finish();
-        });
+class _GamePageState extends State<GamePage> {
+  /// تا وضعیت قبلی لود نشده null هست، که چیزی روش نوشته نشه.
+  ZoningGame? _loaded;
+  ZoningGame get _game => _loaded!;
 
-  ZoningGame _game = ZoningGame();
-  int _best = 0;
   int? _gained;
   int _moves = 0;
-  bool _over = false;
-  bool _record = false;
 
   @override
   void initState() {
     super.initState();
-    widget.repository.getMeta(gameBestKey).then((v) {
-      if (mounted) setState(() => _best = int.tryParse(v ?? '') ?? 0);
+    widget.repository.getMeta(gameMetaKey).then((saved) {
+      if (mounted) setState(() => _loaded = ZoningGame.decode(saved));
     });
   }
 
-  @override
-  void dispose() {
-    _clock.dispose();
-    super.dispose();
-  }
+  void _save() => widget.repository.setMeta(gameMetaKey, _game.encode());
 
   void _tap(int i) {
-    if (_over) return;
     final gained = _game.place(i);
     if (gained == null) return;
-    if (!_clock.isAnimating) _clock.forward();
     setState(() {
       _gained = gained;
       _moves++;
-      if (_game.isFull) _game.clearBoard();
     });
+    _save();
   }
 
-  void _finish() {
-    final record = _game.score > _best;
+  void _newBoard() {
     setState(() {
-      _over = true;
-      _record = record;
-      if (record) _best = _game.score;
-    });
-    if (record) widget.repository.setMeta(gameBestKey, '$_best');
-  }
-
-  void _restart() {
-    _clock.reset();
-    setState(() {
-      _game = ZoningGame();
+      _game.newBoard();
       _gained = null;
-      _over = false;
-      _record = false;
     });
+    _save();
   }
 
   void _showRules() => showModalBottomSheet<void>(
@@ -117,35 +89,22 @@ class _GamePageState extends State<GamePage>
             key: const ValueKey('game_rules'),
             tooltip: 'قانون‌ها',
             icon: const Icon(Icons.help_outline),
-            // وسط دور ساعت واینمیسه، پس قانون‌ها فقط بیرون از بازی باز می‌شن.
-            onPressed: () {
-              if (!_clock.isAnimating) _showRules();
-            },
+            onPressed: _showRules,
           ),
         ],
       ),
-      body: SafeArea(
+      body: _loaded == null
+          ? const Center(child: CircularProgressIndicator())
+          : SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
             children: [
-              AnimatedBuilder(
-                animation: _clock,
-                builder: (context, _) => LinearProgressIndicator(
-                  value: 1 - _clock.value,
-                  minHeight: 6,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('امتیاز: ${_signed(_game.score).replaceAll('+', '')}',
-                      style: theme.textTheme.titleLarge),
-                  Text('رکورد: $_best', style: theme.textTheme.titleMedium),
-                ],
-              ),
+              Text('امتیاز: ${_game.total}', style: theme.textTheme.headlineSmall),
+              const SizedBox(height: 4),
+              Text('رکورد یه جدول: ${_game.best}',
+                  style: theme.textTheme.bodyMedium),
+              const SizedBox(height: 8),
               SizedBox(
                 height: 32,
                 child: AnimatedSwitcher(
@@ -176,16 +135,16 @@ class _GamePageState extends State<GamePage>
                 ),
               ),
               const SizedBox(height: 12),
-              if (_over) ...[
+              if (_game.isFull) ...[
                 Text(
-                  _record ? 'رکورد زدی!' : 'وقت تموم شد',
+                  'این جدول: ${_signed(_game.boardScore)}',
                   style: theme.textTheme.titleLarge,
                 ),
                 const SizedBox(height: 8),
                 FilledButton(
-                  key: const ValueKey('game_restart'),
-                  onPressed: _restart,
-                  child: const Text('یه دور دیگه'),
+                  key: const ValueKey('game_new_board'),
+                  onPressed: _newBoard,
+                  child: const Text('جدول بعدی'),
                 ),
               ] else
                 Text(

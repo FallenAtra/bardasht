@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:bardasht/backup/backup.dart';
 import 'package:bardasht/features/game/game_page.dart';
 import 'package:bardasht/features/game/zoning_game.dart';
 
@@ -28,25 +29,66 @@ void main() {
       game.place(i);
     }
     expect(game.isFull, true);
-    final score = game.score;
-    game.clearBoard();
-    expect([game.isFull, game.score], [false, score]);
+    expect(game.best, max(0, game.boardScore));
+    final total = game.total;
+    final saved = ZoningGame.decode(game.encode());
+    expect([saved.total, saved.best, saved.isFull], [total, game.best, true]);
+    game.newBoard();
+    expect([game.isFull, game.total, game.boardScore], [false, total, 0]);
   });
 
-  testWidgets('دور بازی تموم می‌شه و دوباره شروع می‌شه', (tester) async {
+  test('امتیاز کل سقف و کف داره و داده خراب بازی رو نمی‌خوابونه', () {
+    final game = ZoningGame(Random(1))..total = ZoningGame.maxTotal - 1;
+    game
+      ..next = Zone.park
+      ..after = Zone.home;
+    game.place(0);
+    game.place(1);
+    expect(game.total, ZoningGame.maxTotal);
+    final low = ZoningGame(Random(1))..next = Zone.home;
+    low.after = Zone.factory;
+    low.place(0);
+    low.place(1);
+    expect([low.total, low.boardScore], [0, -4]);
+    expect(ZoningGame.decode('{"total":5}').total, 0);
+  });
+
+  test('امتیاز بازی توی بکاپ هست و با بازیابی کم نمی‌شه', () async {
+    final source = InMemoryRepository();
+    await source.setMeta(
+        gameMetaKey, (ZoningGame()..total = 50..best = 9).encode());
+    final data = parseBackup(await buildBackup(source, DateTime(2026)));
+
+    final empty = InMemoryRepository();
+    await restoreBackup(empty, data);
+    expect(ZoningGame.decode(await empty.getMeta(gameMetaKey)).total, 50);
+
+    final ahead = InMemoryRepository();
+    await ahead.setMeta(
+        gameMetaKey, (ZoningGame()..total = 80..best = 3).encode());
+    await restoreBackup(ahead, data);
+    final after = ZoningGame.decode(await ahead.getMeta(gameMetaKey));
+    expect([after.total, after.best], [80, 9]);
+  });
+
+  testWidgets('بیرون رفتن و برگشتن امتیاز رو نگه می‌داره', (tester) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(
-      home: GamePage(repository: InMemoryRepository()),
-    ));
-    await tester.tap(find.byKey(const ValueKey('cell_0')));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 10));
-    expect(find.byKey(const ValueKey('game_restart')), findsNothing);
-    await tester.pumpAndSettle(const Duration(seconds: 1));
-    await tester.tap(find.byKey(const ValueKey('game_restart')));
+    final repo = InMemoryRepository();
+    await repo.setMeta(gameMetaKey, (ZoningGame()..total = 120).encode());
+    final app = MaterialApp(home: GamePage(repository: repo));
+    await tester.pumpWidget(app);
     await tester.pumpAndSettle();
-    expect(find.text('روی یه خونه بزن'), findsOneWidget);
+    expect(find.text('امتیاز: 120'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('cell_0')));
+    await tester.pumpAndSettle();
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    final saved = ZoningGame.decode(await repo.getMeta(gameMetaKey));
+    expect(saved.cells.first, isNotNull);
+    expect(find.text('امتیاز: 120'), findsOneWidget);
   });
 }

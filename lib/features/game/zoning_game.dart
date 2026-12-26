@@ -1,4 +1,8 @@
+import 'dart:convert';
 import 'dart:math';
+
+/// کلید ذخیره وضعیت بازی توی جدول meta.
+const String gameMetaKey = 'game_state';
 
 /// منطق بازی «کاربری پازلی»، جدا از ظاهرش.
 enum Zone {
@@ -40,12 +44,21 @@ class ZoningGame {
   }
 
   static const int size = 5;
+  static const int maxTotal = 999999;
 
   final Random _random;
   final List<Zone?> cells = List.filled(size * size, null);
   late Zone next;
   late Zone after;
-  int score = 0;
+
+  /// امتیاز کل؛ هیچ‌وقت ریست نمی‌شه.
+  int total = 0;
+
+  /// امتیاز جدول فعلی.
+  int boardScore = 0;
+
+  /// بیشترین امتیازی که از پر کردن یه جدول گرفته شده.
+  int best = 0;
 
   // مسکونی بیشتر میاد، مثل شهر واقعی.
   static const List<Zone> _bag = [...Zone.values, Zone.home, Zone.home];
@@ -70,7 +83,9 @@ class ZoningGame {
       if (other != null) gained += adjacencyScore(next, other);
     }
     cells[i] = next;
-    score += gained;
+    boardScore += gained;
+    total = (total + gained).clamp(0, maxTotal);
+    if (isFull) best = max(best, boardScore);
     next = after;
     after = _draw();
     return gained;
@@ -78,6 +93,46 @@ class ZoningGame {
 
   bool get isFull => !cells.contains(null);
 
-  /// محله پر شد: یه زمین خالی جدید، با همون امتیاز.
-  void clearBoard() => cells.fillRange(0, cells.length, null);
+  /// محله پر شد: یه زمین خالی جدید. امتیاز کل می‌مونه.
+  void newBoard() {
+    cells.fillRange(0, cells.length, null);
+    boardScore = 0;
+  }
+
+  /// همه وضعیت، تا بعد از بیرون رفتن از همون‌جا ادامه پیدا کنه.
+  String encode() => jsonEncode({
+        'total': total,
+        'board': boardScore,
+        'best': best,
+        'cells': [for (final c in cells) c?.name],
+        'next': next.name,
+        'after': after.name,
+      });
+
+  static ZoningGame decode(String? text, [Random? random]) {
+    final game = ZoningGame(random);
+    if (text == null) return game;
+    try {
+      final json = jsonDecode(text) as Map<String, dynamic>;
+      final cells = [
+        for (final c in json['cells'] as List<dynamic>)
+          c == null ? null : Zone.values.byName(c as String),
+      ];
+      final total = (json['total'] as int).clamp(0, maxTotal);
+      final board = json['board'] as int;
+      final best = json['best'] as int;
+      final next = Zone.values.byName(json['next'] as String);
+      final after = Zone.values.byName(json['after'] as String);
+      game.cells.setAll(0, cells);
+      game
+        ..total = total
+        ..boardScore = board
+        ..best = best
+        ..next = next
+        ..after = after;
+    } catch (_) {
+      return ZoningGame(random);
+    }
+    return game;
+  }
 }

@@ -1,10 +1,12 @@
 import 'dart:convert';
+import 'dart:math';
 
 import '../data/template_repository.dart';
 import '../domain/form_template.dart';
 import '../domain/project.dart';
 import '../domain/record_data.dart';
 import '../domain/value_list.dart';
+import '../features/game/zoning_game.dart';
 
 const int _format = 1;
 
@@ -15,12 +17,16 @@ class BackupData {
     required this.templates,
     required this.projects,
     required this.records,
+    this.game,
   });
 
   final List<ValueList> valueLists;
   final List<FormTemplate> templates;
   final List<Project> projects;
   final List<RecordData> records;
+
+  /// وضعیت بازی (بکاپ‌های قدیمی ندارن).
+  final String? game;
 }
 
 /// همه‌چیز (فهرست‌ها، قالب‌ها، پروژه‌ها و برداشت‌ها) رو توی یه JSON می‌ریزه.
@@ -29,7 +35,9 @@ Future<String> buildBackup(TemplateRepository repo, DateTime now) async {
   final records = [
     for (final t in templates) ...await repo.listRecords(t.id),
   ];
+  final game = await repo.getMeta(gameMetaKey);
   return jsonEncode({
+    if (game != null) 'game': game,
     'app': 'bardasht',
     'format': _format,
     'createdAt': now.toIso8601String(),
@@ -61,6 +69,7 @@ BackupData parseBackup(String text) {
     DateTime date(Object? ms) =>
         DateTime.fromMillisecondsSinceEpoch(ms as int);
     return BackupData(
+      game: json['game'] as String?,
       valueLists: items('valueLists').map(ValueList.fromJson).toList(),
       templates: items('templates').map(FormTemplate.fromJson).toList(),
       projects: items('projects').map(Project.fromJson).toList(),
@@ -102,6 +111,7 @@ Future<int> restoreBackup(TemplateRepository repo, BackupData data) async {
     for (final t in await repo.listTemplates())
       for (final r in await repo.listRecords(t.id)) _recordKey(r),
   };
+  await _restoreGame(repo, data.game);
   var added = 0;
   for (final record in data.records) {
     if (!existing.add(_recordKey(record))) continue;
@@ -109,4 +119,14 @@ Future<int> restoreBackup(TemplateRepository repo, BackupData data) async {
     added++;
   }
   return added;
+}
+
+/// امتیاز بازی کم نمی‌شه: هر کدوم (گوشی یا بکاپ) امتیاز بیشتری داره می‌مونه.
+Future<void> _restoreGame(TemplateRepository repo, String? saved) async {
+  if (saved == null) return;
+  final current = ZoningGame.decode(await repo.getMeta(gameMetaKey));
+  final backup = ZoningGame.decode(saved);
+  final winner = backup.total > current.total ? backup : current;
+  winner.best = max(current.best, backup.best);
+  await repo.setMeta(gameMetaKey, winner.encode());
 }
