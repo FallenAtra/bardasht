@@ -6,7 +6,7 @@
         <aapt:attr name="android:fillColor">
             <gradient android:type="linear" android:startX="0" android:startY="0"
                 android:endX="108" android:endY="108"
-                android:startColor="#7B2CBF" android:endColor="#1E0B45"/>
+                android:startColor="#1C1C1C" android:endColor="#000000"/>
         </aapt:attr>
     </path>
     <path android:pathData="M0,34 L108,22 M0,76 L108,88 M27,0 L22,108 M82,0 L88,108" android:strokeColor="#26FFFFFF"

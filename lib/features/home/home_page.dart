@@ -22,9 +22,8 @@ class HomePage extends StatefulWidget {
 
   final TemplateRepository repository;
 
-  static const String versionLabel = 'نسخه ۱٫۰';
-  static const String creditLabel =
-      'ساخته‌ی FallenAtra (AmiraliTyb)\nمتن‌باز با مجوز GPL-3';
+  static const String versionLabel = 'نسخه ۱.۰';
+  static const String creditLabel = 'ساخته شده با ♥️ توسط امیرعلی';
 
   @override
   State<HomePage> createState() => _HomePageState();
