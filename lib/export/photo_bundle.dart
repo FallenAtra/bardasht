@@ -41,7 +41,7 @@ Future<({List<ExportFile> files, int missing})> bundlePhotos(
   }
   final zipName = files.first.name.replaceAll('.csv', '.zip');
   return (
-    files: [ExportFile(zipName, ZipEncoder().encode(archive)!, 'application/zip')],
+    files: [ExportFile(zipName, ZipEncoder().encode(archive), 'application/zip')],
     missing: missing,
   );
 }
