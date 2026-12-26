@@ -16,6 +16,15 @@
 - **ظاهر:** چند تم، رنگ دلخواه و «حالت آفتاب» برای زیر آفتاب تند.
 - **کاربری پازلی:** یه بازی کوچیک برای وقتی حوصلت سر رفت.
 
+## تصاویر
+
+<p align="center">
+<img src="docs/screenshots/home.jpg" width="200" alt="صفحه خانه">
+<img src="docs/screenshots/records.jpg" width="200" alt="لیست برداشت‌ها">
+<img src="docs/screenshots/themes.jpg" width="200" alt="تم‌ها">
+<img src="docs/screenshots/game.jpg" width="200" alt="کاربری پازلی">
+</p>
+
 ## نصب
 
 اندروید ۸ یا بالاتر.
