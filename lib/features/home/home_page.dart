@@ -8,6 +8,7 @@ import '../../domain/project.dart';
 import '../../domain/template_editing.dart';
 import '../../domain/value_list.dart';
 import '../../export/share_export.dart';
+import '../help/help_page.dart';
 import '../projects/project_form_page.dart';
 import '../records/records_page.dart';
 import '../templates/template_detail_page.dart';
@@ -20,7 +21,7 @@ class HomePage extends StatefulWidget {
 
   final TemplateRepository repository;
 
-  static const String versionLabel = 'نسخه ۰٫۱۵ - مرحله M7';
+  static const String versionLabel = 'نسخه ۰٫۱۶ - مرحله M7';
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -276,10 +277,22 @@ class _HomePageState extends State<HomePage> {
           ),
           PopupMenuButton<String>(
             key: const ValueKey('home_menu'),
-            onSelected: (a) => a == 'backup' ? _backup() : _restore(),
+            onSelected: (a) {
+              switch (a) {
+                case 'backup':
+                  _backup();
+                case 'restore':
+                  _restore();
+                case 'help':
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const HelpPage()),
+                  );
+              }
+            },
             itemBuilder: (_) => const [
               PopupMenuItem(value: 'backup', child: Text('گرفتن بکاپ')),
               PopupMenuItem(value: 'restore', child: Text('بازیابی از بکاپ')),
+              PopupMenuItem(value: 'help', child: Text('راهنما')),
             ],
           ),
         ],

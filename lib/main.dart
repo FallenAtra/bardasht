@@ -5,6 +5,7 @@ import 'core/theme.dart';
 import 'data/app_database.dart';
 import 'data/sqlite_repository.dart';
 import 'data/template_repository.dart';
+import 'features/help/intro_page.dart';
 import 'features/home/home_page.dart';
 
 Future<void> main() async {
@@ -12,20 +13,35 @@ Future<void> main() async {
   final db = await openAppDatabase();
   final repository = SqliteRepository(db);
   await seedDefaultsIfNeeded(repository);
-  runApp(BardashtApp(repository: repository));
+  final showIntro = await repository.getMeta(introMetaKey) == null;
+  runApp(BardashtApp(repository: repository, showIntro: showIntro));
 }
 
 /// ریشه برنامه: فارسی، راست‌به‌چپ، با تمی که کاربر انتخاب کرده.
 class BardashtApp extends StatefulWidget {
-  const BardashtApp({super.key, required this.repository});
+  const BardashtApp({
+    super.key,
+    required this.repository,
+    this.showIntro = false,
+  });
 
   final TemplateRepository repository;
+
+  /// معرفی بار اول.
+  final bool showIntro;
 
   @override
   State<BardashtApp> createState() => _BardashtAppState();
 }
 
 class _BardashtAppState extends State<BardashtApp> {
+  late bool _intro = widget.showIntro;
+
+  void _finishIntro() {
+    widget.repository.setMeta(introMetaKey, '1');
+    setState(() => _intro = false);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -52,7 +68,9 @@ class _BardashtAppState extends State<BardashtApp> {
         theme: buildTheme(settings.preset, Brightness.light),
         darkTheme: buildTheme(settings.preset, Brightness.dark),
         themeMode: settings.sun ? ThemeMode.light : settings.mode,
-        home: HomePage(repository: widget.repository),
+        home: _intro
+            ? IntroPage(onDone: _finishIntro)
+            : HomePage(repository: widget.repository),
       ),
     );
   }
