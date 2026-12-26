@@ -243,7 +243,13 @@ ThemeData buildTheme(ThemePreset preset, Brightness systemBrightness) {
     );
   }
   return base.copyWith(
-    textTheme: base.textTheme.apply(fontSizeDelta: 1),
+    // متن‌ها یه‌کم پررنگ‌تر تا زیر آفتاب خونده بشن.
+    textTheme: base.textTheme.copyWith(
+      bodyLarge: base.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+      bodyMedium:
+          base.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+      bodySmall: base.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+    ),
     inputDecorationTheme: const InputDecorationTheme(
       enabledBorder: OutlineInputBorder(borderSide: BorderSide(width: 2)),
     ),
