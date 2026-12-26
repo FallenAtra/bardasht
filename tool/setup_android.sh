@@ -28,6 +28,16 @@ MANIFEST=android/app/src/main/AndroidManifest.xml
 sed -i 's|<application|<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n    <application|' "$MANIFEST"
 grep -q "ACCESS_FINE_LOCATION" "$MANIFEST"
 
+# ابزار lint روی کد پلاگین عکس با Java 17 کرش می‌کنه (باگ خود lint)، پس توی build خاموشه.
+cat >> android/app/build.gradle.kts <<'GRADLE'
+
+android {
+    lint {
+        checkReleaseBuilds = false
+    }
+}
+GRADLE
+
 # امضای ثابت: فقط وقتی کلید در دسترسه (GitHub Secrets). وگرنه همون کلید debug.
 if [ -n "${BARDASHT_KEYSTORE:-}" ]; then
   if [ ! -f android/app/build.gradle.kts ]; then
