@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -40,7 +41,7 @@ void main() {
     await _tap(tester, find.text('گرفتن بکاپ'));
     expect(shared!.single.name, endsWith('.json'));
 
-    pickBackupFile = () async => utf8.decode(shared!.single.bytes);
+    pickBackupFile = () async => Uint8List.fromList(shared!.single.bytes);
     await _tap(tester, _key('home_menu'));
     await _tap(tester, find.text('بازیابی از بکاپ'));
     await _tap(tester, _key('confirm_restore'));

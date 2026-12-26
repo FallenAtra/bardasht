@@ -5,6 +5,7 @@ import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:bardasht/backup/backup_file.dart';
 import 'package:bardasht/domain/field_def.dart';
 import 'package:bardasht/domain/field_type.dart';
 import 'package:bardasht/domain/form_template.dart';
@@ -15,6 +16,8 @@ import 'package:bardasht/field_types/field_input.dart';
 import 'package:bardasht/field_types/photo_store.dart';
 import 'package:bardasht/field_types/registry.dart';
 
+import '../support/in_memory_repository.dart';
+
 final Uint8List _png = base64Decode(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
 
@@ -23,7 +26,13 @@ class _FakeStore implements PhotoStore {
   Future<String?> add({required bool camera}) async => 'a.jpg';
 
   @override
-  Future<Uint8List?> read(String name) async => name == 'a.jpg' ? _png : null;
+  Future<Uint8List?> read(String name) async =>
+      name == 'a.jpg' ? _png : files[name];
+
+  final Map<String, Uint8List> files = {};
+
+  @override
+  Future<void> write(String name, Uint8List bytes) async => files[name] = bytes;
 }
 
 const _photo = FieldDef(key: 'Aks', label: 'عکس', type: FieldType.photo);
@@ -63,6 +72,30 @@ void main() {
     final archive = ZipDecoder().decodeBytes(zipped.files.single.bytes);
     expect(archive.files.map((f) => f.name),
         ['x.csv', 'schema.ini', 'photos/a.jpg']);
+  });
+
+  test('بکاپ عکس‌دار zip می‌شه و عکس‌ها برمی‌گردن', () async {
+    final source = InMemoryRepository();
+    await source.saveTemplate(_template);
+    await source.saveRecord(_record({'Aks': 'IMG_1.jpg'}));
+    await source.saveRecord(_record({'Aks': 'IMG_2.jpg'}));
+    (photoStore as _FakeStore).files['IMG_1.jpg'] = _png;
+
+    final packed = await packBackup(source, DateTime(2026));
+    expect(packed.zipped, true);
+    expect(packed.missing, 1);
+
+    final newPhone = _FakeStore();
+    photoStore = newPhone;
+    final target = InMemoryRepository();
+    final opened = openBackup(Uint8List.fromList(packed.bytes));
+    await restoreBackupFile(target, opened);
+    expect(newPhone.files.keys, ['IMG_1.jpg']);
+    expect(newPhone.files['IMG_1.jpg'], _png);
+    expect(await target.countRecords('t'), 2);
+
+    expect(() => openBackup(Uint8List.fromList([0x50, 0x4B, 1, 2])),
+        throwsFormatException);
   });
 
   testWidgets('گرفتن و برداشتن عکس', (tester) async {

@@ -12,6 +12,9 @@ abstract class PhotoStore {
 
   /// محتوای عکس، یا null اگه فایلش نیست.
   Future<Uint8List?> read(String name);
+
+  /// برای بازیابی بکاپ: عکس رو با همون اسم قبلی می‌ذاره سر جاش.
+  Future<void> write(String name, Uint8List bytes);
 }
 
 class DevicePhotoStore implements PhotoStore {
@@ -42,6 +45,13 @@ class DevicePhotoStore implements PhotoStore {
     if (p.basename(name) != name) return null;
     final file = File(p.join((await _folder()).path, name));
     return await file.exists() ? file.readAsBytes() : null;
+  }
+
+  @override
+  Future<void> write(String name, Uint8List bytes) async {
+    if (p.basename(name) != name) return;
+    await File(p.join((await _folder()).path, name))
+        .writeAsBytes(bytes, flush: true);
   }
 }
 

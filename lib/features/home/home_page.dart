@@ -1,8 +1,6 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 
-import '../../backup/backup.dart';
+import '../../backup/backup_file.dart';
 import '../../backup/pick_backup.dart';
 import '../../data/template_repository.dart';
 import '../../domain/form_template.dart';
@@ -21,7 +19,7 @@ class HomePage extends StatefulWidget {
 
   final TemplateRepository repository;
 
-  static const String versionLabel = 'نسخه ۰٫۱۲ - مرحله M6';
+  static const String versionLabel = 'نسخه ۰٫۱۳ - مرحله M6';
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -111,13 +109,20 @@ class _HomePageState extends State<HomePage> {
   Future<void> _backup() async {
     try {
       final now = DateTime.now();
-      final text = await buildBackup(widget.repository, now);
+      final backup = await packBackup(widget.repository, now);
       String two(int n) => n.toString().padLeft(2, '0');
       final name = 'bardasht_backup_${now.year}${two(now.month)}${two(now.day)}_'
-          '${two(now.hour)}${two(now.minute)}.json';
-      await shareExport(
-        [ExportFile(name, utf8.encode(text), 'application/json')],
-      );
+          '${two(now.hour)}${two(now.minute)}.${backup.zipped ? 'zip' : 'json'}';
+      if (backup.missing > 0 && mounted) {
+        _snack('${backup.missing} عکس پیدا نشد و توی بکاپ نیست.');
+      }
+      await shareExport([
+        ExportFile(
+          name,
+          backup.bytes,
+          backup.zipped ? 'application/zip' : 'application/json',
+        ),
+      ]);
     } catch (_) {
       if (mounted) _snack('بکاپ گرفته نشد. دوباره امتحان کن.');
     }
@@ -125,16 +130,18 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _restore() async {
     try {
-      final text = await pickBackupFile();
-      if (text == null) return;
-      final data = parseBackup(text);
+      final bytes = await pickBackupFile();
+      if (bytes == null) return;
+      final backup = openBackup(bytes);
+      final data = backup.data;
       if (!mounted) return;
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('بکاپ برگرده؟'),
           content: Text(
-            '${data.records.length} برداشت و ${data.templates.length} قالب توشه. '
+            '${data.records.length} برداشت، ${data.templates.length} قالب و '
+            '${backup.photos.length} عکس توشه. '
             'چیزی پاک نمی‌شه، ولی قالب‌ها، فهرست‌ها و پروژه‌هایی که توی گوشی هم هستن '
             'با نسخه بکاپ عوض می‌شن.',
           ),
@@ -152,7 +159,7 @@ class _HomePageState extends State<HomePage> {
         ),
       );
       if (ok != true) return;
-      final added = await restoreBackup(widget.repository, data);
+      final added = await restoreBackupFile(widget.repository, backup);
       if (!mounted) return;
       _reload();
       _snack('بازیابی شد. $added برداشت اضافه شد.');
