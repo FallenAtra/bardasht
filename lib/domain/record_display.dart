@@ -35,6 +35,8 @@ String displayValue(FieldDef f, String value, Map<String, ValueList> lists) {
       return f.unit != null ? '$value ${f.unit}' : value;
     case FieldType.location:
       return formatLocation(value);
+    case FieldType.photo:
+      return 'عکس دارد';
     case FieldType.text:
     case FieldType.code:
       return value;

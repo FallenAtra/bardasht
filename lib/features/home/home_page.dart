@@ -21,7 +21,7 @@ class HomePage extends StatefulWidget {
 
   final TemplateRepository repository;
 
-  static const String versionLabel = 'نسخه ۰٫۱۱ - مرحله M6';
+  static const String versionLabel = 'نسخه ۰٫۱۲ - مرحله M6';
 
   @override
   State<HomePage> createState() => _HomePageState();

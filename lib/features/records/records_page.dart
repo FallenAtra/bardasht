@@ -7,6 +7,7 @@ import '../../domain/project.dart';
 import '../../domain/record_data.dart';
 import '../../domain/record_display.dart';
 import '../../domain/value_list.dart';
+import '../../export/photo_bundle.dart';
 import '../../export/share_export.dart';
 import '../entry/entry_page.dart';
 import '../projects/project_form_page.dart';
@@ -76,9 +77,17 @@ class _RecordsPageState extends State<RecordsPage> {
         );
         return;
       }
-      await shareExport(
+      final bundle = await bundlePhotos(
+        widget.template,
+        records,
         buildExportFiles(widget.template, records, DateTime.now()),
       );
+      if (bundle.missing > 0) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('${bundle.missing} عکس پیدا نشد و توی خروجی نیست.')),
+        );
+      }
+      await shareExport(bundle.files);
     } catch (_) {
       messenger.showSnackBar(
         const SnackBar(content: Text('خروجی گرفته نشد. دوباره امتحان کن.')),

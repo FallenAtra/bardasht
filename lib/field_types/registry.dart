@@ -5,6 +5,7 @@ import 'choice_input.dart';
 import 'date_input.dart';
 import 'field_input.dart';
 import 'location_input.dart';
+import 'photo_input.dart';
 import 'textual_input.dart';
 import 'yes_no_input.dart';
 
@@ -20,6 +21,7 @@ final Map<FieldType, FieldInputBuilder> fieldInputBuilders = {
   FieldType.yesNo: buildYesNoInput,
   FieldType.date: buildDateInput,
   FieldType.location: buildLocationInput,
+  FieldType.photo: buildPhotoInput,
 };
 
 Widget buildFieldInput(FieldInputArgs args) {

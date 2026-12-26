@@ -8,7 +8,8 @@ enum FieldType {
   multiChoice('multiChoice', 'انتخاب چندتایی'),
   yesNo('yesNo', 'بله/خیر'),
   date('date', 'تاریخ'),
-  location('location', 'موقعیت GPS');
+  location('location', 'موقعیت GPS'),
+  photo('photo', 'عکس');
 
   const FieldType(this.id, this.label);
 

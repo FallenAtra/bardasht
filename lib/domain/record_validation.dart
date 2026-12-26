@@ -47,6 +47,7 @@ Map<String, String> validateRecord(
         if (parseIsoDate(v) == null) errors[f.key] = 'تاریخ درست نیست';
       case FieldType.location:
         if (GeoPoint.tryParse(v) == null) errors[f.key] = 'موقعیت درست نیست';
+      case FieldType.photo:
       case FieldType.text:
       case FieldType.code:
         break;

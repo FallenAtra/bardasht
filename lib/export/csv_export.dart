@@ -94,7 +94,8 @@ String _schemaType(FieldType type) => switch (type) {
       FieldType.singleChoice ||
       FieldType.multiChoice ||
       FieldType.date ||
-      FieldType.location =>
+      FieldType.location ||
+      FieldType.photo =>
         'Text Width 255',
     };
 
