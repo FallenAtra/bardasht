@@ -22,7 +22,9 @@ class HomePage extends StatefulWidget {
 
   final TemplateRepository repository;
 
-  static const String versionLabel = 'نسخه ۰٫۱۸ - مرحله M9';
+  static const String versionLabel = 'نسخه ۱٫۰';
+  static const String creditLabel =
+      'ساخته‌ی FallenAtra (AmiraliTyb)\nمتن‌باز با مجوز GPL-3';
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -390,6 +392,14 @@ class _HomePageState extends State<HomePage> {
               const SizedBox(height: 16),
               Center(
                 child: Text(HomePage.versionLabel, style: theme.textTheme.labelMedium),
+              ),
+              const SizedBox(height: 4),
+              Center(
+                child: Text(
+                  HomePage.creditLabel,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.labelSmall,
+                ),
               ),
             ],
           );
