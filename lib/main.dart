@@ -15,28 +15,45 @@ Future<void> main() async {
   runApp(BardashtApp(repository: repository));
 }
 
-/// ریشه برنامه: فارسی، راست‌به‌چپ، تم روشن/تیره بر اساس سیستم.
-class BardashtApp extends StatelessWidget {
+/// ریشه برنامه: فارسی، راست‌به‌چپ، با تمی که کاربر انتخاب کرده.
+class BardashtApp extends StatefulWidget {
   const BardashtApp({super.key, required this.repository});
 
   final TemplateRepository repository;
 
   @override
+  State<BardashtApp> createState() => _BardashtAppState();
+}
+
+class _BardashtAppState extends State<BardashtApp> {
+  @override
+  void initState() {
+    super.initState();
+    themeSettings.value = const ThemeSettings();
+    widget.repository.getMeta(themeMetaKey).then((saved) {
+      if (mounted) themeSettings.value = ThemeSettings.decode(saved);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'برداشت',
-      debugShowCheckedModeBanner: false,
-      locale: const Locale('fa', 'IR'),
-      supportedLocales: const [Locale('fa', 'IR')],
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      theme: buildTheme(Brightness.light),
-      darkTheme: buildTheme(Brightness.dark),
-      themeMode: ThemeMode.system,
-      home: HomePage(repository: repository),
+    return ValueListenableBuilder<ThemeSettings>(
+      valueListenable: themeSettings,
+      builder: (context, settings, _) => MaterialApp(
+        title: 'برداشت',
+        debugShowCheckedModeBanner: false,
+        locale: const Locale('fa', 'IR'),
+        supportedLocales: const [Locale('fa', 'IR')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        theme: buildTheme(settings.preset, Brightness.light),
+        darkTheme: buildTheme(settings.preset, Brightness.dark),
+        themeMode: settings.sun ? ThemeMode.light : settings.mode,
+        home: HomePage(repository: widget.repository),
+      ),
     );
   }
 }

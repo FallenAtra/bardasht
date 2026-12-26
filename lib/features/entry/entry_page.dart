@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme.dart';
 import '../../data/template_repository.dart';
 import '../../domain/field_def.dart';
 import '../../domain/floor_group.dart';
@@ -11,6 +12,7 @@ import '../../domain/record_validation.dart';
 import '../../domain/value_list.dart';
 import '../../field_types/field_input.dart';
 import '../../field_types/registry.dart';
+import '../theme/theme_page.dart';
 import 'floor_group.dart';
 
 /// صفحه پر کردن فرم (برداشت جدید یا ویرایش). نتیجه true یعنی چیزی ذخیره شد.
@@ -284,7 +286,22 @@ class _EntryPageState extends State<EntryPage> {
         if (leave && context.mounted) Navigator.of(context).pop();
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(_isEdit ? 'ویرایش برداشت' : 'برداشت جدید')),
+        appBar: AppBar(
+          title: Text(_isEdit ? 'ویرایش برداشت' : 'برداشت جدید'),
+          actions: [
+            ValueListenableBuilder<ThemeSettings>(
+              valueListenable: themeSettings,
+              builder: (context, settings, _) => IconButton(
+                key: const ValueKey('sun_toggle'),
+                tooltip: 'حالت آفتاب',
+                icon: Icon(
+                    settings.sun ? Icons.wb_sunny : Icons.wb_sunny_outlined),
+                onPressed: () => saveTheme(
+                    widget.repository, settings.copyWith(sun: !settings.sun)),
+              ),
+            ),
+          ],
+        ),
         body: SingleChildScrollView(
           controller: _scroll,
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),

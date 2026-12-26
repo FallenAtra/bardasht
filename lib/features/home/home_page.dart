@@ -11,6 +11,7 @@ import '../../export/share_export.dart';
 import '../projects/project_form_page.dart';
 import '../records/records_page.dart';
 import '../templates/template_detail_page.dart';
+import '../theme/theme_page.dart';
 import 'name_dialog.dart';
 
 /// صفحه خانه. فعلاً لیست قالب‌ها رو نشون می‌ده؛ پروژه‌ها توی مرحله‌های بعد میان.
@@ -19,7 +20,7 @@ class HomePage extends StatefulWidget {
 
   final TemplateRepository repository;
 
-  static const String versionLabel = 'نسخه ۰٫۱۳ - مرحله M6';
+  static const String versionLabel = 'نسخه ۰٫۱۴ - مرحله M7';
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -263,6 +264,16 @@ class _HomePageState extends State<HomePage> {
       appBar: AppBar(
         title: const Text('برداشت'),
         actions: [
+          IconButton(
+            key: const ValueKey('theme_button'),
+            tooltip: 'ظاهر اپ',
+            icon: const Icon(Icons.palette_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => ThemePage(repository: widget.repository),
+              ),
+            ),
+          ),
           PopupMenuButton<String>(
             key: const ValueKey('home_menu'),
             onSelected: (a) => a == 'backup' ? _backup() : _restore(),
