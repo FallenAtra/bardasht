@@ -29,7 +29,7 @@ class ThemePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final titles = Theme.of(context).textTheme.titleMedium;
     return Scaffold(
-      appBar: AppBar(title: const Text('ظاهر اپ')),
+      appBar: AppBar(title: const Text('ظاهر برنامه')),
       body: ValueListenableBuilder<ThemeSettings>(
         valueListenable: themeSettings,
         builder: (context, settings, _) {

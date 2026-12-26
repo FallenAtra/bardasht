@@ -20,7 +20,7 @@ class HomePage extends StatefulWidget {
 
   final TemplateRepository repository;
 
-  static const String versionLabel = 'نسخه ۰٫۱۴ - مرحله M7';
+  static const String versionLabel = 'نسخه ۰٫۱۵ - مرحله M7';
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -266,7 +266,7 @@ class _HomePageState extends State<HomePage> {
         actions: [
           IconButton(
             key: const ValueKey('theme_button'),
-            tooltip: 'ظاهر اپ',
+            tooltip: 'ظاهر برنامه',
             icon: const Icon(Icons.palette_outlined),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(

@@ -13,6 +13,7 @@ import '../../domain/value_list.dart';
 import '../../field_types/field_input.dart';
 import '../../field_types/registry.dart';
 import '../theme/theme_page.dart';
+import 'celebration.dart';
 import 'floor_group.dart';
 
 /// صفحه پر کردن فرم (برداشت جدید یا ویرایش). نتیجه true یعنی چیزی ذخیره شد.
@@ -88,12 +89,33 @@ class _EntryPageState extends State<EntryPage> {
         ),
       );
 
+  // فیلدهای ثابت پروژه موقع ثبت جدید نشون داده نمی‌شن.
+  List<FieldDef> _visible(SectionDef section) => [
+        for (final f in section.fields)
+          if (_isEdit || widget.project?.fixedValues[f.key] == null) f,
+      ];
+
+  /// چند تا از فیلدهای روی صفحه پر شده. طبقه‌هایی که باز نشدن حساب نمی‌شن.
+  FormProgress _progress() {
+    var filled = 0;
+    var total = 0;
+    for (final section in widget.template.sections) {
+      final fields = _visible(section);
+      final closed = {
+        for (final p in floorPairs(fields))
+          if (!_isFloorOpen(p)) ...[p.use.key, p.count.key],
+      };
+      for (final f in fields) {
+        if (closed.contains(f.key)) continue;
+        total++;
+        if (_values[f.key]?.trim().isNotEmpty ?? false) filled++;
+      }
+    }
+    return FormProgress(filled: filled, total: total);
+  }
+
   List<Widget> _sectionBody(SectionDef section) {
-    // فیلدهای ثابت پروژه موقع ثبت جدید نشون داده نمی‌شن.
-    final fields = [
-      for (final f in section.fields)
-        if (_isEdit || widget.project?.fixedValues[f.key] == null) f,
-    ];
+    final fields = _visible(section);
     final floors = floorPairs(fields);
     final grouped = {
       for (final p in floors) ...[p.use.key, p.count.key],
@@ -205,6 +227,8 @@ class _EntryPageState extends State<EntryPage> {
     }
 
     setState(() => _saving = true);
+    // از قبل می‌گیریم تا نشان «ثبت شد» بعد از بسته شدن صفحه هم دیده بشه.
+    final overlay = Overlay.of(context, rootOverlay: true);
     final now = DateTime.now();
     final base = widget.record ??
         RecordData(
@@ -222,7 +246,12 @@ class _EntryPageState extends State<EntryPage> {
           if (!_values.containsKey(e.key)) e.key: e.value,
         ...cleanValues(_values),
       }));
+      // ویرایش برداشت قبلی جزو شمارش جمله ۳۰تایی نیست.
+      final total = _isEdit
+          ? 0
+          : await widget.repository.countRecords(widget.template.id);
       if (!mounted) return;
+      showSavedMark(overlay, total: total);
       if (next) {
         setState(() {
           _previous = [..._previous, saved];
@@ -242,7 +271,6 @@ class _EntryPageState extends State<EntryPage> {
             curve: Curves.easeOut,
           );
         }
-        _message('ذخیره شد. برداشت بعدی رو بزن.');
       } else {
         _dirty = false;
         Navigator.of(context).pop(true);
@@ -288,6 +316,7 @@ class _EntryPageState extends State<EntryPage> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(_isEdit ? 'ویرایش برداشت' : 'برداشت جدید'),
+          bottom: _progress(),
           actions: [
             ValueListenableBuilder<ThemeSettings>(
               valueListenable: themeSettings,
