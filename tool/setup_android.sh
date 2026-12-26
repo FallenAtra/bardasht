@@ -38,6 +38,9 @@ android {
 }
 GRADLE
 
+# آیکون اختصاصی (اندروید ۸ به بالا)
+cp -r tool/android_res/. android/app/src/main/res/
+
 # امضای ثابت: فقط وقتی کلید در دسترسه (GitHub Secrets). وگرنه همون کلید debug.
 if [ -n "${BARDASHT_KEYSTORE:-}" ]; then
   if [ ! -f android/app/build.gradle.kts ]; then
