@@ -15,6 +15,9 @@ int _compare(RecordData a, RecordData b) {
   return a.createdAt.compareTo(b.createdAt);
 }
 
+/// ArcMap متن چندخطی رو از اولین اینتر قطع می‌کنه، پس توی خروجی یه‌خطی‌ش می‌کنیم.
+String _oneLine(String v) => v.replaceAll(RegExp(r'\s*[\r\n]+\s*'), ' ');
+
 String _escape(String v) {
   final needsQuotes = v.contains(RegExp(r'[",\r\n]')) || v != v.trim();
   return needsQuotes ? '"${v.replaceAll('"', '""')}"' : v;
@@ -26,7 +29,7 @@ String buildCsv(FormTemplate template, List<RecordData> records) {
   final rows = [
     keys,
     for (final r in List.of(records)..sort(_compare))
-      [for (final k in keys) r.values[k] ?? ''],
+      [for (final k in keys) _oneLine(r.values[k] ?? '')],
   ];
   return rows.map((row) => '${row.map(_escape).join(',')}\r\n').join();
 }
@@ -54,7 +57,6 @@ String buildSchemaIni(FormTemplate template, String csvFileName) {
     '[$csvFileName]',
     'Format=CSVDelimited',
     'ColNameHeader=True',
-    'CharacterSet=65001',
     for (var i = 0; i < fields.length; i++)
       'Col${i + 1}=${fields[i].key} ${_schemaType(fields[i].type)}',
     '',

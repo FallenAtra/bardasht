@@ -36,7 +36,7 @@ void main() {
     final csv = buildCsv(_template, [
       _r({'Ghete': '1', 'Tozih': 'الف,ب "ج"\nد'}),
     ]);
-    expect(csv, contains('1,,"الف,ب ""ج""\nد"\r\n'));
+    expect(csv, contains('1,,"الف,ب ""ج"" د"\r\n'));
   });
 
   test('BOM اول فایل است', () {
@@ -48,6 +48,6 @@ void main() {
     expect(ini, startsWith('[data.csv]\r\n'));
     expect(ini, contains('Col1=Ghete Text Width 255\r\n'));
     expect(ini, contains('Col2=Tabaghe Long\r\n'));
-    expect(ini, contains('CharacterSet=65001'));
+    expect(ini, isNot(contains('CharacterSet')));
   });
 }

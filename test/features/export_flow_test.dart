@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:bardasht/backup/pick_backup.dart';
 import 'package:bardasht/data/template_repository.dart';
 import 'package:bardasht/domain/record_data.dart';
 import 'package:bardasht/export/share_export.dart';
@@ -21,6 +22,31 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  testWidgets('بکاپ و بازیابی از منوی خانه', (tester) async {
+    final originalShare = shareExport;
+    final originalPick = pickBackupFile;
+    addTearDown(() {
+      shareExport = originalShare;
+      pickBackupFile = originalPick;
+    });
+    List<ExportFile>? shared;
+    shareExport = (files) async => shared = files;
+
+    final repo = InMemoryRepository();
+    await seedDefaultsIfNeeded(repo);
+    await tester.pumpWidget(BardashtApp(repository: repo));
+    await tester.pumpAndSettle();
+    await _tap(tester, _key('home_menu'));
+    await _tap(tester, find.text('گرفتن بکاپ'));
+    expect(shared!.single.name, endsWith('.json'));
+
+    pickBackupFile = () async => utf8.decode(shared!.single.bytes);
+    await _tap(tester, _key('home_menu'));
+    await _tap(tester, find.text('بازیابی از بکاپ'));
+    await _tap(tester, _key('confirm_restore'));
+    expect(find.textContaining('بازیابی شد'), findsOneWidget);
+  });
+
   testWidgets('دکمه خروجی CSV و schema.ini را می‌دهد', (tester) async {
     final original = shareExport;
     addTearDown(() => shareExport = original);

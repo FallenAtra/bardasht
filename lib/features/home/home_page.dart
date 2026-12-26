@@ -1,10 +1,15 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
+import '../../backup/backup.dart';
+import '../../backup/pick_backup.dart';
 import '../../data/template_repository.dart';
 import '../../domain/form_template.dart';
 import '../../domain/project.dart';
 import '../../domain/template_editing.dart';
 import '../../domain/value_list.dart';
+import '../../export/share_export.dart';
 import '../projects/project_form_page.dart';
 import '../records/records_page.dart';
 import '../templates/template_detail_page.dart';
@@ -16,7 +21,7 @@ class HomePage extends StatefulWidget {
 
   final TemplateRepository repository;
 
-  static const String versionLabel = 'نسخه ۰٫۹ - مرحله M5';
+  static const String versionLabel = 'نسخه ۰٫۱۰ - مرحله M5';
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -98,6 +103,64 @@ class _HomePageState extends State<HomePage> {
     if (!mounted || project == null) return;
     _reload();
     await _openProject(project, templates);
+  }
+
+  void _snack(String text) => ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> _backup() async {
+    try {
+      final now = DateTime.now();
+      final text = await buildBackup(widget.repository, now);
+      String two(int n) => n.toString().padLeft(2, '0');
+      final name = 'bardasht_backup_${now.year}${two(now.month)}${two(now.day)}_'
+          '${two(now.hour)}${two(now.minute)}.json';
+      await shareExport(
+        [ExportFile(name, utf8.encode(text), 'application/json')],
+      );
+    } catch (_) {
+      if (mounted) _snack('بکاپ گرفته نشد. دوباره امتحان کن.');
+    }
+  }
+
+  Future<void> _restore() async {
+    try {
+      final text = await pickBackupFile();
+      if (text == null) return;
+      final data = parseBackup(text);
+      if (!mounted) return;
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('بکاپ برگرده؟'),
+          content: Text(
+            '${data.records.length} برداشت و ${data.templates.length} قالب توشه. '
+            'چیزی پاک نمی‌شه، ولی قالب‌ها، فهرست‌ها و پروژه‌هایی که توی گوشی هم هستن '
+            'با نسخه بکاپ عوض می‌شن.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('نه'),
+            ),
+            FilledButton(
+              key: const ValueKey('confirm_restore'),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('آره، برگردون'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true) return;
+      final added = await restoreBackup(widget.repository, data);
+      if (!mounted) return;
+      _reload();
+      _snack('بازیابی شد. $added برداشت اضافه شد.');
+    } on FormatException {
+      if (mounted) _snack('این فایل بکاپ برداشت نیست یا خرابه.');
+    } catch (_) {
+      if (mounted) _snack('بازیابی نشد. دوباره امتحان کن.');
+    }
   }
 
   String _newId() => 'tpl_${DateTime.now().microsecondsSinceEpoch}';
@@ -190,7 +253,19 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('برداشت')),
+      appBar: AppBar(
+        title: const Text('برداشت'),
+        actions: [
+          PopupMenuButton<String>(
+            key: const ValueKey('home_menu'),
+            onSelected: (a) => a == 'backup' ? _backup() : _restore(),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'backup', child: Text('گرفتن بکاپ')),
+              PopupMenuItem(value: 'restore', child: Text('بازیابی از بکاپ')),
+            ],
+          ),
+        ],
+      ),
       body: FutureBuilder<List<FormTemplate>>(
         future: _templates,
         builder: (context, snapshot) {
