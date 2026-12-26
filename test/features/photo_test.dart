@@ -40,10 +40,10 @@ const _template = FormTemplate(id: 't', name: 't', sections: [
   SectionDef(title: 's', fields: [_photo]),
 ]);
 
-RecordData _record(Map<String, String> values) => RecordData(
+RecordData _record(Map<String, String> values, [int day = 1]) => RecordData(
       templateId: 't',
       values: values,
-      createdAt: DateTime(2026),
+      createdAt: DateTime(2026, 1, day),
       updatedAt: DateTime(2026),
     );
 
@@ -78,7 +78,7 @@ void main() {
     final source = InMemoryRepository();
     await source.saveTemplate(_template);
     await source.saveRecord(_record({'Aks': 'IMG_1.jpg'}));
-    await source.saveRecord(_record({'Aks': 'IMG_2.jpg'}));
+    await source.saveRecord(_record({'Aks': 'IMG_2.jpg'}, 2));
     (photoStore as _FakeStore).files['IMG_1.jpg'] = _png;
 
     final packed = await packBackup(source, DateTime(2026));
