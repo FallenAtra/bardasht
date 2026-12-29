@@ -57,6 +57,9 @@ class ZoningGame {
   /// امتیاز جدول فعلی.
   int boardScore = 0;
 
+  /// امتیاز کلِ قبل از آرناها که یه بار صفر شد. نشون داده نمی‌شه.
+  int legacyTotal = 0;
+
   int _peak = 0;
 
   /// بالاترین امتیاز کلی که تا حالا بوده. آرنا و دستاورد از روی اینه، که با
@@ -109,6 +112,8 @@ class ZoningGame {
 
   /// همه وضعیت، تا بعد از بیرون رفتن از همون‌جا ادامه پیدا کنه.
   String encode() => jsonEncode({
+        'v': 2,
+        'legacy': legacyTotal,
         'total': total,
         'peak': peak,
         'board': boardScore,
@@ -127,11 +132,14 @@ class ZoningGame {
         for (final c in json['cells'] as List<dynamic>)
           c == null ? null : Zone.values.byName(c as String),
       ];
-      final total = (json['total'] as int).clamp(0, maxTotal);
+      // با اومدن آرناها امتیاز کل از صفر شروع می‌شه؛ رکورد جدول می‌مونه.
+      final old = json['v'] != 2;
+      final saved = (json['total'] as int).clamp(0, maxTotal);
+      final total = old ? 0 : saved;
+      final legacy = old ? saved : json['legacy'] as int;
       final board = json['board'] as int;
       final best = json['best'] as int;
-      // ذخیره‌های قبل از آرنا این رو ندارن.
-      final peak = json['peak'] as int? ?? total;
+      final peak = old ? 0 : json['peak'] as int;
       final next = Zone.values.byName(json['next'] as String);
       final after = Zone.values.byName(json['after'] as String);
       game.cells.setAll(0, cells);
@@ -140,6 +148,7 @@ class ZoningGame {
         ..boardScore = board
         ..best = best
         ..peak = peak
+        ..legacyTotal = legacy
         ..next = next
         ..after = after;
     } catch (_) {

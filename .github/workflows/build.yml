@@ -63,6 +63,13 @@ jobs:
       - name: Test
         run: flutter test
 
+      - name: Upload arena previews
+        uses: actions/upload-artifact@v4
+        with:
+          name: arena-previews
+          path: build/arena_previews/*.png
+          if-no-files-found: ignore
+
       - name: Build APK
         env:
           BARDASHT_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}

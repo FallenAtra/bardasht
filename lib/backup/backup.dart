@@ -126,9 +126,15 @@ Future<void> _restoreGame(TemplateRepository repo, String? saved) async {
   if (saved == null) return;
   final current = ZoningGame.decode(await repo.getMeta(gameMetaKey));
   final backup = ZoningGame.decode(saved);
-  final winner = backup.total > current.total ? backup : current;
+  // مساوی باشن و روی گوشی هنوز بازی‌ای نشده باشه، جدول بکاپ برمی‌گرده.
+  final untouched = current.cells.every((c) => c == null);
+  final winner = backup.total > current.total ||
+          (backup.total == current.total && untouched)
+      ? backup
+      : current;
   winner
     ..best = max(current.best, backup.best)
-    ..peak = max(current.peak, backup.peak);
+    ..peak = max(current.peak, backup.peak)
+    ..legacyTotal = max(current.legacyTotal, backup.legacyTotal);
   await repo.setMeta(gameMetaKey, winner.encode());
 }

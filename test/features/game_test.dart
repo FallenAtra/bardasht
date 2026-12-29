@@ -110,11 +110,20 @@ void main() {
     expect(unlockedAchievements(saved), isNot(contains(Achievement.board100)));
   });
 
-  test('ذخیره‌ی قدیمی بازی امتیازش حساب می‌شه', () {
-    final old = (ZoningGame()..total = 2500)
+  test('امتیاز قبل از آرناها صفر و مخفی ذخیره می‌شه، رکورد می‌مونه', () {
+    final old = (ZoningGame()
+          ..total = 2500
+          ..best = 100)
         .encode()
-        .replaceFirst('"peak":2500,', '');
-    expect(ZoningGame.decode(old).peak, 2500);
+        .replaceFirst('"v":2,', '');
+    final game = ZoningGame.decode(old);
+    expect([game.total, game.peak, game.legacyTotal, game.best],
+        [0, 0, 2500, 100]);
+    expect(unlockedAchievements(game), contains(Achievement.board100));
+    // بار دوم دوباره صفر نمی‌شه.
+    game.total = 40;
+    final again = ZoningGame.decode(game.encode());
+    expect([again.total, again.legacyTotal], [40, 2500]);
   });
 
   testWidgets('بیرون رفتن و برگشتن امتیاز رو نگه می‌داره', (tester) async {
