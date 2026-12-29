@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 
 import '../../data/template_repository.dart';
+import 'arena_music.dart';
 import 'arena_scene.dart';
 import 'arenas.dart';
 import 'zoning_game.dart';
 
 /// بدون ساعت؛ امتیاز کل و جدول نیمه‌کاره بعد از هر حرکت ذخیره می‌شه.
 class GamePage extends StatefulWidget {
-  const GamePage({super.key, required this.repository});
+  const GamePage({super.key, required this.repository, this.music});
 
   final TemplateRepository repository;
+
+  /// null یعنی بی‌صدا (توی تست‌ها).
+  final ArenaMusic? music;
 
   @override
   State<GamePage> createState() => _GamePageState();
@@ -23,12 +27,54 @@ class _GamePageState extends State<GamePage> {
   int? _gained;
   int _moves = 0;
 
+  static const String _mutedKey = 'game_muted';
+
+  /// صدا از اول روشنه.
+  bool _muted = false;
+  bool _foreground = true;
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
-    widget.repository.getMeta(gameMetaKey).then((saved) {
-      if (mounted) setState(() => _loaded = ZoningGame.decode(saved));
+    _lifecycle = AppLifecycleListener(onStateChange: (state) {
+      _foreground = state == AppLifecycleState.resumed;
+      _syncMusic();
     });
+    _load();
+  }
+
+  Future<void> _load() async {
+    final saved = await widget.repository.getMeta(gameMetaKey);
+    final muted = await widget.repository.getMeta(_mutedKey);
+    if (!mounted) return;
+    setState(() {
+      _muted = muted == '1';
+      _loaded = ZoningGame.decode(saved);
+    });
+    _syncMusic();
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    widget.music?.dispose();
+    super.dispose();
+  }
+
+  void _syncMusic() {
+    if (_loaded == null) return;
+    if (_muted || !_foreground) {
+      widget.music?.pause();
+    } else {
+      widget.music?.play(Arena.of(_game.peak));
+    }
+  }
+
+  void _toggleMute() {
+    setState(() => _muted = !_muted);
+    widget.repository.setMeta(_mutedKey, _muted ? '1' : '0');
+    _syncMusic();
   }
 
   void _save() => widget.repository.setMeta(gameMetaKey, _game.encode());
@@ -41,6 +87,7 @@ class _GamePageState extends State<GamePage> {
       _moves++;
     });
     _save();
+    _syncMusic();
   }
 
   void _newBoard() {
@@ -87,6 +134,12 @@ class _GamePageState extends State<GamePage> {
       appBar: AppBar(
         title: const Text('کاربری پازلی'),
         actions: [
+          IconButton(
+            key: const ValueKey('game_mute'),
+            tooltip: _muted ? 'وصل کردن صدا' : 'قطع صدا',
+            icon: Icon(_muted ? Icons.volume_off : Icons.volume_up),
+            onPressed: _loaded == null ? null : _toggleMute,
+          ),
           IconButton(
             key: const ValueKey('game_rules'),
             tooltip: 'قانون‌ها',

@@ -4,11 +4,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:bardasht/backup/backup.dart';
+import 'package:bardasht/features/game/arena_music.dart';
 import 'package:bardasht/features/game/arenas.dart';
 import 'package:bardasht/features/game/game_page.dart';
 import 'package:bardasht/features/game/zoning_game.dart';
 
 import '../support/in_memory_repository.dart';
+
+class _FakeMusic implements ArenaMusic {
+  Arena? playing;
+
+  @override
+  Future<void> play(Arena arena) async => playing = arena;
+
+  @override
+  Future<void> pause() async => playing = null;
+
+  @override
+  Future<void> dispose() async => playing = null;
+}
 
 void main() {
   test('امتیاز همسایگی و پر شدن زمین', () {
@@ -145,5 +159,30 @@ void main() {
     final saved = ZoningGame.decode(await repo.getMeta(gameMetaKey));
     expect(saved.cells.first, isNotNull);
     expect(find.text('امتیاز: 120'), findsOneWidget);
+  });
+
+  testWidgets('آهنگِ آرنا پخش می‌شه و قطع کردن صدا می‌مونه', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repo = InMemoryRepository();
+    await repo.setMeta(gameMetaKey, (ZoningGame()..total = 2100).encode());
+    final music = _FakeMusic();
+    final app = MaterialApp(home: GamePage(repository: repo, music: music));
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    expect(music.playing, Arena.city);
+
+    await tester.tap(find.byKey(const ValueKey('game_mute')));
+    await tester.pumpAndSettle();
+    expect(music.playing, isNull);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    expect(music.playing, isNull);
+    await tester.tap(find.byKey(const ValueKey('game_mute')));
+    await tester.pumpAndSettle();
+    expect(music.playing, Arena.city);
   });
 }

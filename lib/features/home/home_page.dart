@@ -8,6 +8,7 @@ import '../../domain/project.dart';
 import '../../domain/template_editing.dart';
 import '../../domain/value_list.dart';
 import '../../export/share_export.dart';
+import '../game/arena_music.dart';
 import '../game/game_page.dart';
 import '../help/help_page.dart';
 import '../projects/project_form_page.dart';
@@ -383,7 +384,10 @@ class _HomePageState extends State<HomePage> {
                   title: const Text('کاربری پازلی'),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (_) => GamePage(repository: widget.repository),
+                      builder: (_) => GamePage(
+                        repository: widget.repository,
+                        music: DeviceArenaMusic(),
+                      ),
                     ),
                   ),
                 ),
