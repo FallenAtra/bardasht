@@ -57,6 +57,13 @@ class ZoningGame {
   /// امتیاز جدول فعلی.
   int boardScore = 0;
 
+  int _peak = 0;
+
+  /// بالاترین امتیاز کلی که تا حالا بوده. آرنا و دستاورد از روی اینه، که با
+  /// امتیاز منفی چیزی دوباره قفل نشه.
+  int get peak => max(_peak, total);
+  set peak(int value) => _peak = value.clamp(0, maxTotal);
+
   /// بیشترین امتیازی که از پر کردن یه جدول گرفته شده.
   int best = 0;
 
@@ -84,6 +91,7 @@ class ZoningGame {
     }
     cells[i] = next;
     boardScore += gained;
+    _peak = peak;
     total = (total + gained).clamp(0, maxTotal);
     if (isFull) best = max(best, boardScore);
     next = after;
@@ -102,6 +110,7 @@ class ZoningGame {
   /// همه وضعیت، تا بعد از بیرون رفتن از همون‌جا ادامه پیدا کنه.
   String encode() => jsonEncode({
         'total': total,
+        'peak': peak,
         'board': boardScore,
         'best': best,
         'cells': [for (final c in cells) c?.name],
@@ -121,6 +130,8 @@ class ZoningGame {
       final total = (json['total'] as int).clamp(0, maxTotal);
       final board = json['board'] as int;
       final best = json['best'] as int;
+      // ذخیره‌های قبل از آرنا این رو ندارن.
+      final peak = json['peak'] as int? ?? total;
       final next = Zone.values.byName(json['next'] as String);
       final after = Zone.values.byName(json['after'] as String);
       game.cells.setAll(0, cells);
@@ -128,6 +139,7 @@ class ZoningGame {
         ..total = total
         ..boardScore = board
         ..best = best
+        ..peak = peak
         ..next = next
         ..after = after;
     } catch (_) {

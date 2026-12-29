@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:bardasht/backup/backup.dart';
+import 'package:bardasht/features/game/arenas.dart';
 import 'package:bardasht/features/game/game_page.dart';
 import 'package:bardasht/features/game/zoning_game.dart';
 
@@ -69,6 +70,51 @@ void main() {
     await restoreBackup(ahead, data);
     final after = ZoningGame.decode(await ahead.getMeta(gameMetaKey));
     expect([after.total, after.best], [80, 9]);
+  });
+
+  test('مرز آرناها', () {
+    expect(Arena.of(0), Arena.village);
+    expect(Arena.of(999), Arena.village);
+    expect(Arena.of(1000), Arena.town);
+    expect(Arena.of(2000), Arena.city);
+    expect(Arena.of(3500), Arena.metropolis);
+    expect(Arena.of(999999), Arena.future);
+  });
+
+  test('دستاوردها با کم شدن امتیاز دوباره قفل نمی‌شن', () {
+    final game = ZoningGame(Random(1));
+    expect(unlockedAchievements(game), isEmpty);
+
+    game
+      ..total = 1000
+      ..next = Zone.home
+      ..after = Zone.factory;
+    game.place(0);
+    game.place(1);
+    expect([game.total, game.peak], [996, 1000]);
+    final saved = ZoningGame.decode(game.encode());
+    expect(unlockedAchievements(saved),
+        {Achievement.village, Achievement.town});
+
+    saved
+      ..best = 90
+      ..total = 10000;
+    expect(
+        unlockedAchievements(saved),
+        containsAll(<Achievement>[
+          Achievement.future,
+          Achievement.board60,
+          Achievement.board90,
+          Achievement.total10k,
+        ]));
+    expect(unlockedAchievements(saved), isNot(contains(Achievement.board100)));
+  });
+
+  test('ذخیره‌ی قدیمی بازی امتیازش حساب می‌شه', () {
+    final old = (ZoningGame()..total = 2500)
+        .encode()
+        .replaceFirst('"peak":2500,', '');
+    expect(ZoningGame.decode(old).peak, 2500);
   });
 
   testWidgets('بیرون رفتن و برگشتن امتیاز رو نگه می‌داره', (tester) async {

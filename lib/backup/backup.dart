@@ -127,6 +127,8 @@ Future<void> _restoreGame(TemplateRepository repo, String? saved) async {
   final current = ZoningGame.decode(await repo.getMeta(gameMetaKey));
   final backup = ZoningGame.decode(saved);
   final winner = backup.total > current.total ? backup : current;
-  winner.best = max(current.best, backup.best);
+  winner
+    ..best = max(current.best, backup.best)
+    ..peak = max(current.peak, backup.peak);
   await repo.setMeta(gameMetaKey, winner.encode());
 }
