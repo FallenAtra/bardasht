@@ -8,18 +8,30 @@ import 'zoning_game.dart';
 
 /// بدون ساعت؛ امتیاز کل و جدول نیمه‌کاره بعد از هر حرکت ذخیره می‌شه.
 class GamePage extends StatefulWidget {
-  const GamePage({super.key, required this.repository, this.music});
+  const GamePage({
+    super.key,
+    required this.repository,
+    this.music,
+    this.animate = true,
+  });
 
   final TemplateRepository repository;
 
   /// null یعنی بی‌صدا (توی تست‌ها).
   final ArenaMusic? music;
 
+  /// حرکت منظره؛ توی بیشتر تست‌ها خاموشه چون هیچ‌وقت تموم نمی‌شه.
+  final bool animate;
+
   @override
   State<GamePage> createState() => _GamePageState();
 }
 
-class _GamePageState extends State<GamePage> {
+class _GamePageState extends State<GamePage>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _motion =
+      AnimationController(vsync: this, duration: ArenaScene.loop);
+
   /// تا وضعیت قبلی لود نشده null هست، که چیزی روش نوشته نشه.
   ZoningGame? _loaded;
   ZoningGame get _game => _loaded!;
@@ -55,8 +67,21 @@ class _GamePageState extends State<GamePage> {
     _syncMusic();
   }
 
+  /// اگه کاربر انیمیشن‌های گوشی رو خاموش کرده، منظره ثابت می‌مونه.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final moving = widget.animate && !MediaQuery.disableAnimationsOf(context);
+    if (!moving) {
+      _motion.stop();
+    } else if (!_motion.isAnimating) {
+      _motion.repeat();
+    }
+  }
+
   @override
   void dispose() {
+    _motion.dispose();
     _lifecycle.dispose();
     widget.music?.dispose();
     super.dispose();
@@ -150,8 +175,11 @@ class _GamePageState extends State<GamePage> {
       ),
       body: _loaded == null
           ? const Center(child: CircularProgressIndicator())
-          : CustomPaint(
-        painter: ArenaScene(Arena.of(_game.peak)),
+          // دو تا مرز، که هر فریم فقط منظره دوباره کشیده شه نه جدول.
+          : RepaintBoundary(
+        child: CustomPaint(
+        painter: ArenaScene(Arena.of(_game.peak), motion: _motion),
+        child: RepaintBoundary(
         child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -235,6 +263,8 @@ class _GamePageState extends State<GamePage> {
             ],
           ),
         ),
+      ),
+      ),
       ),
       ),
     );

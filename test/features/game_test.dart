@@ -146,7 +146,7 @@ void main() {
     addTearDown(tester.view.reset);
     final repo = InMemoryRepository();
     await repo.setMeta(gameMetaKey, (ZoningGame()..total = 120).encode());
-    final app = MaterialApp(home: GamePage(repository: repo));
+    final app = MaterialApp(home: GamePage(repository: repo, animate: false));
     await tester.pumpWidget(app);
     await tester.pumpAndSettle();
     expect(find.text('امتیاز: 120'), findsOneWidget);
@@ -168,7 +168,7 @@ void main() {
     final repo = InMemoryRepository();
     await repo.setMeta(gameMetaKey, (ZoningGame()..total = 2100).encode());
     final music = _FakeMusic();
-    final app = MaterialApp(home: GamePage(repository: repo, music: music));
+    final app = MaterialApp(home: GamePage(repository: repo, music: music, animate: false));
     await tester.pumpWidget(app);
     await tester.pumpAndSettle();
     expect(music.playing, Arena.city);
@@ -184,5 +184,19 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('game_mute')));
     await tester.pumpAndSettle();
     expect(music.playing, Arena.city);
+  });
+
+  testWidgets('منظره‌ی متحرک بدون خطا جلو می‌ره و بسته می‌شه', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repo = InMemoryRepository();
+    await tester.pumpWidget(MaterialApp(home: GamePage(repository: repo)));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.byKey(const ValueKey('cell_0')), findsOneWidget);
+    expect(tester.hasRunningAnimations, isTrue);
+    await tester.pumpWidget(const SizedBox());
   });
 }

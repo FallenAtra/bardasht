@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/animation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:bardasht/features/game/arena_scene.dart';
@@ -16,6 +17,11 @@ void main() {
       final recorder = ui.PictureRecorder();
       final canvas = ui.Canvas(recorder);
       ArenaScene(arena).paint(canvas, size);
+      // وسط و آخر حرکت هم بدون خطا کشیده بشه.
+      for (final t in [0.37, 0.999]) {
+        ArenaScene(arena, motion: AlwaysStoppedAnimation(t))
+            .paint(ui.Canvas(ui.PictureRecorder()), size);
+      }
       canvas.drawRRect(
         ui.RRect.fromLTRBR(14, 160, 346, 492, const ui.Radius.circular(16)),
         ui.Paint()..color = const ui.Color(0xCCFFFFFF),
