@@ -199,4 +199,30 @@ void main() {
     expect(tester.hasRunningAnimations, isTrue);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('رکورد قبلی دستاوردش رو می‌گیره و بنرش فقط یه بار میاد',
+      (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repo = InMemoryRepository();
+    await repo.setMeta(gameMetaKey, (ZoningGame()..best = 60).encode());
+    final app =
+        MaterialApp(home: GamePage(repository: repo, animate: false));
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    expect(find.text('دستاورد جدید: محله‌ی خوب'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('دستاورد جدید'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('game_achievements')));
+    await tester.pumpAndSettle();
+    expect(find.text('1 از 9 تا رو گرفتی'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('دستاورد جدید'), findsNothing);
+  });
 }

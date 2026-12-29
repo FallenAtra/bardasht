@@ -1,6 +1,10 @@
+import 'dart:async';
+import 'dart:collection';
+
 import 'package:flutter/material.dart';
 
 import '../../data/template_repository.dart';
+import 'achievements_page.dart';
 import 'arena_music.dart';
 import 'arena_scene.dart';
 import 'arenas.dart';
@@ -41,6 +45,15 @@ class _GamePageState extends State<GamePage>
 
   static const String _mutedKey = 'game_muted';
 
+  /// دستاوردهایی که بنرشون قبلاً نشون داده شده.
+  static const String _seenKey = 'game_seen_achievements';
+  static const Duration _bannerTime = Duration(seconds: 3);
+
+  final Set<String> _seen = {};
+  final Queue<Achievement> _pending = Queue();
+  Achievement? _banner;
+  Timer? _bannerTimer;
+
   /// صدا از اول روشنه.
   bool _muted = false;
   bool _foreground = true;
@@ -59,13 +72,42 @@ class _GamePageState extends State<GamePage>
   Future<void> _load() async {
     final saved = await widget.repository.getMeta(gameMetaKey);
     final muted = await widget.repository.getMeta(_mutedKey);
+    final seen = await widget.repository.getMeta(_seenKey);
     if (!mounted) return;
     setState(() {
       _muted = muted == '1';
       _loaded = ZoningGame.decode(saved);
     });
+    _seen.addAll((seen ?? '').split(',').where((n) => n.isNotEmpty));
+    // رکوردهای قبل از آپدیت همین‌جا دستاوردشون رو می‌گیرن.
+    _announce();
     _syncMusic();
   }
+
+  /// دستاوردهای تازه رو یکی‌یکی توی بنر نشون می‌ده.
+  void _announce() {
+    final fresh = [
+      for (final a in unlockedAchievements(_game))
+        if (!_seen.contains(a.name)) a,
+    ];
+    if (fresh.isEmpty) return;
+    _seen.addAll([for (final a in fresh) a.name]);
+    widget.repository.setMeta(_seenKey, _seen.join(','));
+    _pending.addAll(fresh);
+    if (_banner == null) _nextBanner();
+  }
+
+  void _nextBanner() {
+    setState(() => _banner = _pending.isEmpty ? null : _pending.removeFirst());
+    _bannerTimer = _banner == null ? null : Timer(_bannerTime, _nextBanner);
+  }
+
+  void _showAchievements() => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              AchievementsPage(unlocked: unlockedAchievements(_game)),
+        ),
+      );
 
   /// اگه کاربر انیمیشن‌های گوشی رو خاموش کرده، منظره ثابت می‌مونه.
   @override
@@ -81,6 +123,7 @@ class _GamePageState extends State<GamePage>
 
   @override
   void dispose() {
+    _bannerTimer?.cancel();
     _motion.dispose();
     _lifecycle.dispose();
     widget.music?.dispose();
@@ -112,6 +155,7 @@ class _GamePageState extends State<GamePage>
       _moves++;
     });
     _save();
+    _announce();
     _syncMusic();
   }
 
@@ -160,6 +204,12 @@ class _GamePageState extends State<GamePage>
         title: const Text('کاربری پازلی'),
         actions: [
           IconButton(
+            key: const ValueKey('game_achievements'),
+            tooltip: 'دستاوردها',
+            icon: const Icon(Icons.emoji_events_outlined),
+            onPressed: _loaded == null ? null : _showAchievements,
+          ),
+          IconButton(
             key: const ValueKey('game_mute'),
             tooltip: _muted ? 'وصل کردن صدا' : 'قطع صدا',
             icon: Icon(_muted ? Icons.volume_off : Icons.volume_up),
@@ -173,7 +223,29 @@ class _GamePageState extends State<GamePage>
           ),
         ],
       ),
-      body: _loaded == null
+      body: Stack(
+        children: [
+          Positioned.fill(child: _body(theme, scheme)),
+          Positioned(
+            top: 8,
+            left: 12,
+            right: 12,
+            child: IgnorePointer(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 300),
+                child: _banner == null
+                    ? const SizedBox.shrink()
+                    : AchievementBanner(_banner!, key: ValueKey(_banner)),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _body(ThemeData theme, ColorScheme scheme) {
+    return _loaded == null
           ? const Center(child: CircularProgressIndicator())
           // دو تا مرز، که هر فریم فقط منظره دوباره کشیده شه نه جدول.
           : RepaintBoundary(
@@ -266,8 +338,7 @@ class _GamePageState extends State<GamePage>
       ),
       ),
       ),
-      ),
-    );
+      );
   }
 
   /// پشت نوشته‌ها و جدول، که روی منظره هم خوانا بمونن.
