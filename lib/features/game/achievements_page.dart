@@ -24,7 +24,10 @@ class AchievementsPage extends StatelessWidget {
               style: theme.textTheme.titleMedium,
             ),
           ),
-          for (final a in Achievement.values) _tile(context, a),
+          // از معمولی به کمیاب؛ توی هر دسته به ترتیب تعریف.
+          for (final rarity in Rarity.values)
+            for (final a in Achievement.values)
+              if (a.rarity == rarity) _tile(context, a),
         ],
       ),
     );
