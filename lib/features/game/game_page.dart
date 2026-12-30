@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 
 import '../../data/template_repository.dart';
 import 'achievements_page.dart';
+import 'arena_curtain.dart';
 import 'arena_music.dart';
 import 'arena_scene.dart';
 import 'arenas.dart';
+import 'arenas_page.dart';
 import 'zoning_game.dart';
 
 /// بدون ساعت؛ امتیاز کل و جدول نیمه‌کاره بعد از هر حرکت ذخیره می‌شه.
@@ -32,9 +34,17 @@ class GamePage extends StatefulWidget {
 }
 
 class _GamePageState extends State<GamePage>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _motion =
       AnimationController(vsync: this, duration: ArenaScene.loop);
+  late final AnimationController _curtain =
+      AnimationController(vsync: this, duration: ArenaCurtain.duration);
+
+  /// آرنایی که الان پشت صفحه کشیده می‌شه؛ موقع پرده، دیرتر عوض می‌شه.
+  Arena _shown = Arena.village;
+
+  /// آرنایی که توی لیست آرناها داره دیده می‌شه (برای آهنگ).
+  Arena? _preview;
 
   /// تا وضعیت قبلی لود نشده null هست، که چیزی روش نوشته نشه.
   ZoningGame? _loaded;
@@ -66,6 +76,18 @@ class _GamePageState extends State<GamePage>
       _foreground = state == AppLifecycleState.resumed;
       _syncMusic();
     });
+    _curtain.addListener(() {
+      final arena = Arena.of(_game.peak);
+      if (_curtain.value >= ArenaCurtain.covered && _shown != arena) {
+        setState(() => _shown = arena);
+      }
+    });
+    _curtain.addStatusListener((status) {
+      if (status == AnimationStatus.completed) {
+        setState(() => _shown = Arena.of(_game.peak));
+        _curtain.reset();
+      }
+    });
     _load();
   }
 
@@ -77,6 +99,7 @@ class _GamePageState extends State<GamePage>
     setState(() {
       _muted = muted == '1';
       _loaded = ZoningGame.decode(saved);
+      _shown = Arena.of(_game.peak);
     });
     _seen.addAll((seen ?? '').split(',').where((n) => n.isNotEmpty));
     // رکوردهای قبل از آپدیت همین‌جا دستاوردشون رو می‌گیرن.
@@ -102,6 +125,24 @@ class _GamePageState extends State<GamePage>
     _bannerTimer = _banner == null ? null : Timer(_bannerTime, _nextBanner);
   }
 
+  Future<void> _showArenas() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ArenasPage(
+          peak: _game.peak,
+          animate: widget.animate,
+          onArena: (arena) {
+            _preview = arena;
+            _syncMusic();
+          },
+        ),
+      ),
+    );
+    if (!mounted) return;
+    _preview = null;
+    _syncMusic();
+  }
+
   void _showAchievements() => Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) =>
@@ -124,6 +165,7 @@ class _GamePageState extends State<GamePage>
   @override
   void dispose() {
     _bannerTimer?.cancel();
+    _curtain.dispose();
     _motion.dispose();
     _lifecycle.dispose();
     widget.music?.dispose();
@@ -135,7 +177,7 @@ class _GamePageState extends State<GamePage>
     if (_muted || !_foreground) {
       widget.music?.pause();
     } else {
-      widget.music?.play(Arena.of(_game.peak));
+      widget.music?.play(_preview ?? Arena.of(_game.peak));
     }
   }
 
@@ -148,8 +190,17 @@ class _GamePageState extends State<GamePage>
   void _save() => widget.repository.setMeta(gameMetaKey, _game.encode());
 
   void _tap(int i) {
+    final before = Arena.of(_game.peak);
     final gained = _game.place(i);
     if (gained == null) return;
+    final arena = Arena.of(_game.peak);
+    if (arena != before) {
+      if (widget.animate && !MediaQuery.disableAnimationsOf(context)) {
+        _curtain.forward(from: 0);
+      } else {
+        _shown = arena;
+      }
+    }
     setState(() {
       _gained = gained;
       _moves++;
@@ -226,6 +277,22 @@ class _GamePageState extends State<GamePage>
       body: Stack(
         children: [
           Positioned.fill(child: _body(theme, scheme)),
+          // تا پرده تموم نشه لمس به جدول نمی‌رسه.
+          Positioned.fill(
+            child: AnimatedBuilder(
+              animation: _curtain,
+              builder: (_, __) => _curtain.isAnimating
+                  ? AbsorbPointer(
+                      child: ClipRect(
+                        child: ArenaCurtain(
+                          arena: Arena.of(_game.peak),
+                          progress: _curtain,
+                        ),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ),
           Positioned(
             top: 8,
             left: 12,
@@ -250,7 +317,7 @@ class _GamePageState extends State<GamePage>
           // دو تا مرز، که هر فریم فقط منظره دوباره کشیده شه نه جدول.
           : RepaintBoundary(
         child: CustomPaint(
-        painter: ArenaScene(Arena.of(_game.peak), motion: _motion),
+        painter: ArenaScene(_shown, motion: _motion),
         child: RepaintBoundary(
         child: SafeArea(
         child: Padding(
@@ -261,8 +328,6 @@ class _GamePageState extends State<GamePage>
                 Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('آرنای ${Arena.of(_game.peak).label}',
-                        style: theme.textTheme.labelLarge),
                     Text('امتیاز: ${_game.total}',
                         style: theme.textTheme.headlineSmall),
                     Text('رکورد یه جدول: ${_game.best}',
@@ -286,6 +351,16 @@ class _GamePageState extends State<GamePage>
                     ),
                   ],
                 ),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                key: const ValueKey('game_arenas'),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(200, 44),
+                ),
+                onPressed: _showArenas,
+                icon: const Icon(Icons.keyboard_double_arrow_up),
+                label: Text('آرنای ${_shown.label}'),
               ),
               const SizedBox(height: 8),
               Expanded(

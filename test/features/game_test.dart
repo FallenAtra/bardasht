@@ -225,4 +225,59 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('دستاورد جدید'), findsNothing);
   });
+
+  testWidgets('لیست آرناها با کشیدن به پایین بالاتر می‌ره و آهنگش عوض می‌شه',
+      (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repo = InMemoryRepository();
+    final music = _FakeMusic();
+    await tester.pumpWidget(MaterialApp(
+        home: GamePage(repository: repo, music: music, animate: false)));
+    await tester.pumpAndSettle();
+    expect(find.text('آرنای روستا'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('game_arenas')));
+    await tester.pumpAndSettle();
+    expect(find.text('آرنای 1: روستا'), findsOneWidget);
+    await tester.drag(
+        find.byKey(const ValueKey('arena_list')), const Offset(0, 500));
+    await tester.pumpAndSettle();
+    expect(find.text('آرنای 2: شهرک'), findsOneWidget);
+    expect(find.text('0 از 1000'), findsOneWidget);
+    expect(music.playing, Arena.town);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(music.playing, Arena.village);
+  });
+
+  testWidgets('رسیدن به آرنای جدید پرده رو نشون می‌ده', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repo = InMemoryRepository();
+    // خونه‌ی ۰ پره و حرکت بعدی ۳ امتیاز داره.
+    final start = ZoningGame(Random(1))..next = Zone.home;
+    start.place(0);
+    start
+      ..next = Zone.park
+      ..total = 999;
+    await repo.setMeta(gameMetaKey, start.encode());
+    await tester.pumpWidget(MaterialApp(home: GamePage(repository: repo)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('آرنای روستا'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('cell_1')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1300));
+    expect(find.text('آرنای جدید'), findsOneWidget);
+    expect(find.text('آرنای شهرک'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('آرنای جدید'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
 }
