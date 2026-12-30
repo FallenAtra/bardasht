@@ -32,3 +32,9 @@ class DigitsNormalizer extends TextInputFormatter {
     return newValue.copyWith(text: text);
   }
 }
+
+/// عدد با رقم فارسی، فقط برای نمایش (خروجی‌ها رقم انگلیسی می‌مونن).
+String faDigits(Object value) => String.fromCharCodes([
+      for (final unit in '$value'.runes)
+        unit >= 0x30 && unit <= 0x39 ? unit - 0x30 + 0x06F0 : unit,
+    ]);

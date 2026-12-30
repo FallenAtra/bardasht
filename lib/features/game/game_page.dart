@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../core/digits.dart';
 import '../../data/template_repository.dart';
 import 'achievements_page.dart';
 import 'arena_curtain.dart';
@@ -130,7 +131,7 @@ class _GamePageState extends State<GamePage>
         icon: const Icon(Icons.card_giftcard, size: 48),
         title: const Text('امتیاز قبلیت برگشت!'),
         content: Text(
-          'رسیدی به ${Arena.future.label}. $amount امتیازی که قبل از '
+          'رسیدی به ${Arena.future.label}. ${faDigits(amount)} امتیازی که قبل از '
           'آپدیت جمع کرده بودی همین الان به امتیازت اضافه شد.',
           textAlign: TextAlign.center,
         ),
@@ -308,7 +309,8 @@ class _GamePageState extends State<GamePage>
         ),
       );
 
-  static String _signed(int n) => '\u2066${n > 0 ? '+' : ''}$n\u2069';
+  static String _signed(int n) =>
+      '\u2066${n > 0 ? '+' : ''}${faDigits(n)}\u2069';
 
   @override
   Widget build(BuildContext context) {
@@ -399,9 +401,9 @@ class _GamePageState extends State<GamePage>
                 Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('امتیاز: ${_game.total}',
+                    Text('امتیاز: ${faDigits(_game.total)}',
                         style: theme.textTheme.headlineSmall),
-                    Text('رکورد یه جدول: ${_game.best}',
+                    Text('رکورد یه جدول: ${faDigits(_game.best)}',
                         style: theme.textTheme.bodyMedium),
                     SizedBox(
                       height: 32,

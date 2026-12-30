@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/digits.dart';
 import 'arenas.dart';
 
 /// همه‌ی دستاوردها: گرفته‌ها رنگی، بقیه قفل.
@@ -19,7 +20,8 @@ class AchievementsPage extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(
-              '${unlocked.length} از ${Achievement.values.length} تا رو گرفتی',
+              '${faDigits(unlocked.length)} از '
+              '${faDigits(Achievement.values.length)} تا رو گرفتی',
               textAlign: TextAlign.center,
               style: theme.textTheme.titleMedium,
             ),

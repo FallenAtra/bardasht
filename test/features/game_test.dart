@@ -149,7 +149,7 @@ void main() {
     final app = MaterialApp(home: GamePage(repository: repo, animate: false));
     await tester.pumpWidget(app);
     await tester.pumpAndSettle();
-    expect(find.text('امتیاز: 120'), findsOneWidget);
+    expect(find.text('امتیاز: ۱۲۰'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('cell_0')));
     await tester.pumpAndSettle();
 
@@ -158,7 +158,7 @@ void main() {
     await tester.pumpAndSettle();
     final saved = ZoningGame.decode(await repo.getMeta(gameMetaKey));
     expect(saved.cells.first, isNotNull);
-    expect(find.text('امتیاز: 120'), findsOneWidget);
+    expect(find.text('امتیاز: ۱۲۰'), findsOneWidget);
   });
 
   testWidgets('آهنگِ آرنا پخش می‌شه و قطع کردن صدا می‌مونه', (tester) async {
@@ -218,7 +218,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('game_achievements')));
     await tester.pumpAndSettle();
-    expect(find.text('1 از 9 تا رو گرفتی'), findsOneWidget);
+    expect(find.text('۱ از ۹ تا رو گرفتی'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(app);
@@ -240,12 +240,14 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('game_arenas')));
     await tester.pumpAndSettle();
-    expect(find.text('آرنای 1: روستا'), findsOneWidget);
+    expect(find.text('آرنای ۱: روستا'), findsOneWidget);
     await tester.drag(
         find.byKey(const ValueKey('arena_list')), const Offset(0, 500));
     await tester.pumpAndSettle();
-    expect(find.text('آرنای 2: شهرک'), findsOneWidget);
-    expect(find.text('0 از 1000'), findsOneWidget);
+    expect(find.text('آرنای ۲: شهرک'), findsOneWidget);
+    expect(find.text('۰ از ۱۰۰۰'), findsOneWidget);
+    expect(find.text('\u2066۱۰۰۰-۲۰۰۰\u2069'), findsOneWidget);
+    expect(Arena.future.range, '\u2066۵۰۰۰+\u2069');
     // شهرک هنوز قفله، پس آهنگ روستا می‌مونه.
     expect(music.playing, Arena.village);
 
@@ -312,9 +314,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('cell_1')));
     await tester.pumpAndSettle();
     expect(find.text('امتیاز قبلیت برگشت!'), findsOneWidget);
-    expect(find.textContaining('1200 امتیازی'), findsOneWidget);
+    expect(find.textContaining('۱۲۰۰ امتیازی'), findsOneWidget);
     await tester.tap(find.text('ایول'));
     await tester.pumpAndSettle();
-    expect(find.text('امتیاز: 6202'), findsOneWidget);
+    expect(find.text('امتیاز: ۶۲۰۲'), findsOneWidget);
   });
 }

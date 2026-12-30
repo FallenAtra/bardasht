@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/digits.dart';
 import 'arena_scene.dart';
 import 'arenas.dart';
 
@@ -89,10 +90,10 @@ class _ArenasPageState extends State<ArenasPage>
               children: [
                 Icon(open ? Icons.lock_open : Icons.lock, size: 36),
                 const SizedBox(height: 8),
-                Text('آرنای ${arena.index + 1}: ${arena.label}',
+                Text('آرنای ${faDigits(arena.index + 1)}: ${arena.label}',
                     style: theme.textTheme.titleLarge),
                 const SizedBox(height: 4),
-                Text('از ${arena.minScore} امتیاز'),
+                Text(arena.range),
                 const SizedBox(height: 12),
                 LinearProgressIndicator(
                   value: progress,
@@ -102,7 +103,7 @@ class _ArenasPageState extends State<ArenasPage>
                 const SizedBox(height: 6),
                 Text(open
                     ? 'باز شده'
-                    : '${widget.peak} از ${arena.minScore}'),
+                    : '${faDigits(widget.peak)} از ${faDigits(arena.minScore)}'),
               ],
             ),
           ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/digits.dart';
 import '../../data/template_repository.dart';
 import 'arenas.dart';
 import 'leaderboard_api.dart';
@@ -162,11 +163,11 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
   Widget _row(int rank, LeaderRow row, {bool mine = false}) => Card(
         color: mine ? Theme.of(context).colorScheme.primaryContainer : null,
         child: ListTile(
-          leading: CircleAvatar(child: Text('$rank')),
+          leading: CircleAvatar(child: Text(faDigits(rank))),
           title: Text(mine ? '${row.name} (خودت)' : row.name),
           subtitle: Text('آرنای ${Arena.of(row.score).label}'),
           trailing:
-              Text('${row.score}', style: Theme.of(context).textTheme.titleMedium),
+              Text(faDigits(row.score), style: Theme.of(context).textTheme.titleMedium),
         ),
       );
 }

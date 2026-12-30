@@ -1,6 +1,7 @@
 /// آرناها و دستاوردهای «کاربری پازلی»، جدا از ظاهرشون.
 library;
 
+import '../../core/digits.dart';
 import 'zoning_game.dart';
 
 enum Arena {
@@ -16,6 +17,15 @@ enum Arena {
   final int minScore;
 
   /// بالاترین آرنایی که با این امتیاز باز می‌شه.
+  /// بازه‌ی امتیاز آرنا؛ آخری سقف نداره.
+  String get range {
+    final text = this == values.last
+        ? '$minScore+'
+        : '$minScore-${values[index + 1].minScore}';
+    // چپ‌به‌راست، که کوچیک‌تر همیشه سمت چپ بمونه.
+    return '\u2066${faDigits(text)}\u2069';
+  }
+
   static Arena of(int score) => values.lastWhere((a) => score >= a.minScore,
       orElse: () => village);
 }
