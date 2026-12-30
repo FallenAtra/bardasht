@@ -547,9 +547,20 @@ class _GamePageState extends State<GamePage>
         duration: const Duration(milliseconds: 200),
         alignment: Alignment.center,
         decoration: BoxDecoration(
+          // خونه‌ی خالی ته‌رنگ و دور داره که توی تم‌های روشن هم دیده شه.
           color: zone == null
-              ? Theme.of(context).colorScheme.surfaceContainerHighest
+              ? Color.alphaBlend(
+                  Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
+                  Theme.of(context).colorScheme.surface)
               : Color(zone.color),
+          border: zone == null
+              ? Border.all(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.55),
+                  width: 1.5)
+              : null,
           borderRadius: BorderRadius.circular(10),
         ),
         child: zone == null

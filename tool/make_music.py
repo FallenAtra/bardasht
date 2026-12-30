@@ -1,4 +1,5 @@
-"""آهنگ و صدای محیط هر آرنا؛ همه با کد، لوپ بدون درز (۳۲ ثانیه).
+"""آهنگ و صدای محیط هر آرنا؛ همه با کد، ۳۲ ثانیه با شروع و پایان محو؛
+برنامه تکرار بعدی رو ۴ ثانیه قبل از تموم شدن شروع می‌کنه که صدا قطع نشه.
 
 اجرا (نیاز به numpy و ffmpeg): python3 tool/make_music.py assets/music
 """
@@ -6,6 +7,7 @@ import os, subprocess, sys, tempfile, wave
 import numpy as np
 
 SR, LEN = 32000, 32
+FADE = 4
 N = SR * LEN
 rng = np.random.default_rng(7)
 
@@ -115,6 +117,10 @@ for i, make in enumerate([village, town, city, metropolis, future], 1):
     x = make()
     x *= 0.09 / np.sqrt(np.mean(x**2))           # بلندی یکسان
     x = np.clip(x, -0.9, 0.9)
+    # محو شدن اول و آخر (هم‌توان)، برای همپوشانی موقع تکرار. با arena_music.dart یکیه.
+    ramp = np.sin(np.linspace(0, np.pi / 2, FADE * SR))
+    x[:len(ramp)] *= ramp
+    x[-len(ramp):] *= ramp[::-1]
     wav = os.path.join(tempfile.gettempdir(), 'arena.wav')
     with wave.open(wav, 'wb') as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)

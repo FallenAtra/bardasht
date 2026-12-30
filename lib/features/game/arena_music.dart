@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:audioplayers/audioplayers.dart';
 
 import 'arenas.dart';
@@ -10,13 +12,25 @@ abstract class ArenaMusic {
   Future<void> dispose();
 }
 
-/// فایل‌ها با tool/make_music.py ساخته شدن.
+/// فایل‌ها با tool/make_music.py ساخته شدن: اول و آخرشون محو می‌شه و تکرار
+/// بعدی روی پایان قبلی شروع می‌شه. تکرار خودکار پخش‌کننده مکث می‌انداخت، برای
+/// همین دو تا پخش‌کننده نوبتی کار می‌کنن.
 class DeviceArenaMusic implements ArenaMusic {
   static const double volume = 0.4;
+  static const Duration length = Duration(seconds: 32);
+  static const Duration overlap = Duration(seconds: 4);
 
-  AudioPlayer? _player;
+  final List<AudioPlayer> _players = [];
+  int _current = 0;
   Arena? _arena;
   bool _playing = false;
+
+  /// چقدر از دور فعلی گذشته (موقع توقف نمی‌شمره).
+  final Stopwatch _elapsed = Stopwatch();
+  Timer? _next;
+
+  /// بعد از اولین تکرار، پخش‌کننده‌ی دوم هم صدای محوشونده داره.
+  bool _looped = false;
 
   /// کارها به ترتیب انجام می‌شن که دو تا آهنگ قاطی نشه.
   Future<void> _last = Future.value();
@@ -25,34 +39,82 @@ class DeviceArenaMusic implements ArenaMusic {
       // صدا نباید هیچ‌وقت بازی رو خراب کنه.
       _last = _last.then((_) => job()).catchError((Object _) {});
 
+  Future<void> _create() async {
+    while (_players.length < 2) {
+      final player = AudioPlayer();
+      // آهنگی که کاربر خودش گذاشته قطع نشه.
+      await player.setAudioContext(
+          AudioContextConfig(focus: AudioContextConfigFocus.mixWithOthers)
+              .build());
+      await player.setReleaseMode(ReleaseMode.stop);
+      _players.add(player);
+    }
+  }
+
+  /// دور تازه رو از اول روی پخش‌کننده‌ی [_current] شروع می‌کنه.
+  Future<void> _start() async {
+    _elapsed
+      ..reset()
+      ..start();
+    _schedule();
+    await _players[_current]
+        .play(AssetSource('music/${_arena!.name}.ogg'), volume: volume);
+  }
+
+  void _schedule() {
+    _next?.cancel();
+    _next = Timer(length - overlap - _elapsed.elapsed, () {
+      _queue(() async {
+        if (!_playing) return;
+        _current = 1 - _current;
+        _looped = true;
+        await _start();
+      });
+    });
+  }
+
+  /// پخش‌کننده‌ی قبلی هنوز داره محو می‌شه؟
+  bool get _fading => _looped && _elapsed.elapsed < overlap;
+
   @override
   Future<void> play(Arena arena) => _queue(() async {
-        var player = _player;
-        if (player == null) {
-          player = _player = AudioPlayer();
-          // آهنگی که کاربر خودش گذاشته قطع نشه.
-          await player.setAudioContext(
-              AudioContextConfig(focus: AudioContextConfigFocus.mixWithOthers)
-                  .build());
-          await player.setReleaseMode(ReleaseMode.loop);
-        }
+        await _create();
         if (_arena != arena) {
-          await player.play(AssetSource('music/${arena.name}.ogg'),
-              volume: volume);
+          _next?.cancel();
+          for (final player in _players) {
+            await player.stop();
+          }
+          _arena = arena;
+          _playing = true;
+          _looped = false;
+          await _start();
         } else if (!_playing) {
-          await player.resume();
+          _playing = true;
+          _elapsed.start();
+          _schedule();
+          await _players[_current].resume();
+          if (_fading) await _players[1 - _current].resume();
         }
-        _arena = arena;
-        _playing = true;
       });
 
   @override
   Future<void> pause() => _queue(() async {
         if (!_playing) return;
-        await _player?.pause();
         _playing = false;
+        _next?.cancel();
+        _elapsed.stop();
+        for (final player in _players) {
+          await player.pause();
+        }
       });
 
   @override
-  Future<void> dispose() => _queue(() async => _player?.dispose());
+  Future<void> dispose() => _queue(() async {
+        _playing = false;
+        _next?.cancel();
+        for (final player in _players) {
+          await player.dispose();
+        }
+        _players.clear();
+      });
 }

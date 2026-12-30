@@ -29,6 +29,7 @@ const Map<(Zone, Zone), int> _rules = {
   (Zone.home, Zone.school): 3,
   (Zone.home, Zone.factory): -4,
   (Zone.shop, Zone.shop): 2,
+  (Zone.shop, Zone.park): 1,
   (Zone.shop, Zone.school): -1,
   (Zone.shop, Zone.factory): 1,
   (Zone.park, Zone.school): 2,

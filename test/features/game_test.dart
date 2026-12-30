@@ -28,7 +28,7 @@ void main() {
   test('امتیاز همسایگی و پر شدن زمین', () {
     expect(adjacencyScore(Zone.factory, Zone.home), -4);
     expect(adjacencyScore(Zone.park, Zone.home), 3);
-    expect(adjacencyScore(Zone.park, Zone.shop), 0);
+    expect(adjacencyScore(Zone.park, Zone.shop), 1);
 
     final game = ZoningGame(Random(1))..next = Zone.home;
     expect(game.place(0), 0);
