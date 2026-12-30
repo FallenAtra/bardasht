@@ -10,6 +10,7 @@ import '../../domain/value_list.dart';
 import '../../export/share_export.dart';
 import '../game/arena_music.dart';
 import '../game/game_page.dart';
+import '../game/leaderboard_api.dart';
 import '../help/help_page.dart';
 import '../projects/project_form_page.dart';
 import '../records/records_page.dart';
@@ -387,6 +388,7 @@ class _HomePageState extends State<HomePage> {
                       builder: (_) => GamePage(
                         repository: widget.repository,
                         music: DeviceArenaMusic(),
+                        leaderboard: HttpLeaderboard(),
                       ),
                     ),
                   ),

@@ -28,6 +28,10 @@ MANIFEST=android/app/src/main/AndroidManifest.xml
 sed -i 's|<application|<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n    <application|' "$MANIFEST"
 grep -q "ACCESS_FINE_LOCATION" "$MANIFEST"
 
+# اینترنت فقط برای لیدربورد بازی (نسخه release خودش نداره)
+sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' "$MANIFEST"
+grep -q "android.permission.INTERNET" "$MANIFEST"
+
 # ابزار lint روی کد پلاگین عکس با Java 17 کرش می‌کنه (باگ خود lint)، پس توی build خاموشه.
 cat >> android/app/build.gradle.kts <<'GRADLE'
 

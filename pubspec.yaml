@@ -22,6 +22,7 @@ dependencies:
   path_provider: ^2.1.0
   archive: ^4.0.0
   audioplayers: ^6.0.0
+  http: ^1.2.0
 
 dev_dependencies:
   flutter_test:

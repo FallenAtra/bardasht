@@ -6,6 +6,7 @@ import '../domain/form_template.dart';
 import '../domain/project.dart';
 import '../domain/record_data.dart';
 import '../domain/value_list.dart';
+import '../features/game/leaderboard_api.dart';
 import '../features/game/zoning_game.dart';
 
 const int _format = 1;
@@ -18,6 +19,7 @@ class BackupData {
     required this.projects,
     required this.records,
     this.game,
+    this.leaderboard,
   });
 
   final List<ValueList> valueLists;
@@ -27,6 +29,9 @@ class BackupData {
 
   /// وضعیت بازی (بکاپ‌های قدیمی ندارن).
   final String? game;
+
+  /// توکن و اسم لیدربورد.
+  final ({String token, String name})? leaderboard;
 }
 
 /// همه‌چیز (فهرست‌ها، قالب‌ها، پروژه‌ها و برداشت‌ها) رو توی یه JSON می‌ریزه.
@@ -36,8 +41,12 @@ Future<String> buildBackup(TemplateRepository repo, DateTime now) async {
     for (final t in templates) ...await repo.listRecords(t.id),
   ];
   final game = await repo.getMeta(gameMetaKey);
+  final token = await repo.getMeta(lbTokenKey);
+  final name = await repo.getMeta(lbNameKey);
   return jsonEncode({
     if (game != null) 'game': game,
+    if (token != null && token.isNotEmpty)
+      'leaderboard': {'token': token, 'name': name ?? ''},
     'app': 'bardasht',
     'format': _format,
     'createdAt': now.toIso8601String(),
@@ -70,6 +79,11 @@ BackupData parseBackup(String text) {
         DateTime.fromMillisecondsSinceEpoch(ms as int);
     return BackupData(
       game: json['game'] as String?,
+      leaderboard: switch (json['leaderboard']) {
+        {'token': final String token, 'name': final String name} =>
+          (token: token, name: name),
+        _ => null,
+      },
       valueLists: items('valueLists').map(ValueList.fromJson).toList(),
       templates: items('templates').map(FormTemplate.fromJson).toList(),
       projects: items('projects').map(Project.fromJson).toList(),
@@ -112,6 +126,11 @@ Future<int> restoreBackup(TemplateRepository repo, BackupData data) async {
       for (final r in await repo.listRecords(t.id)) _recordKey(r),
   };
   await _restoreGame(repo, data.game);
+  final lb = data.leaderboard;
+  if (lb != null && (await repo.getMeta(lbTokenKey) ?? '').isEmpty) {
+    await repo.setMeta(lbTokenKey, lb.token);
+    await repo.setMeta(lbNameKey, lb.name);
+  }
   var added = 0;
   for (final record in data.records) {
     if (!existing.add(_recordKey(record))) continue;

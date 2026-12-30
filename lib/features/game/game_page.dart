@@ -11,6 +11,8 @@ import 'arena_music.dart';
 import 'arena_scene.dart';
 import 'arenas.dart';
 import 'arenas_page.dart';
+import 'leaderboard_api.dart';
+import 'leaderboard_page.dart';
 import 'zoning_game.dart';
 
 /// بدون ساعت؛ امتیاز کل و جدول نیمه‌کاره بعد از هر حرکت ذخیره می‌شه.
@@ -19,6 +21,7 @@ class GamePage extends StatefulWidget {
     super.key,
     required this.repository,
     this.music,
+    this.leaderboard,
     this.animate = true,
   });
 
@@ -26,6 +29,9 @@ class GamePage extends StatefulWidget {
 
   /// null یعنی بی‌صدا (توی تست‌ها).
   final ArenaMusic? music;
+
+  /// null یعنی بدون لیدربورد (توی تست‌ها).
+  final LeaderboardApi? leaderboard;
 
   /// حرکت منظره؛ توی بیشتر تست‌ها خاموشه چون هیچ‌وقت تموم نمی‌شه.
   final bool animate;
@@ -197,6 +203,7 @@ class _GamePageState extends State<GamePage>
 
   @override
   void dispose() {
+    _sendScore();
     _bannerTimer?.cancel();
     _curtain.dispose();
     _motion.dispose();
@@ -250,7 +257,30 @@ class _GamePageState extends State<GamePage>
       _gained = null;
     });
     _save();
+    _sendScore();
   }
+
+  /// فقط اگه عضو لیدربورد باشه. بی‌صدا؛ اگه نشد دفعه‌ی بعد فرستاده می‌شه.
+  Future<void> _sendScore() async {
+    final api = widget.leaderboard;
+    final game = _loaded;
+    if (api == null || game == null) return;
+    final token = await widget.repository.getMeta(lbTokenKey);
+    if (token == null || token.isEmpty) return;
+    try {
+      await api.submit(token, game.total);
+    } on LeaderboardError catch (_) {}
+  }
+
+  Future<void> _showLeaderboard() => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => LeaderboardPage(
+            repository: widget.repository,
+            api: widget.leaderboard!,
+            score: _game.total,
+          ),
+        ),
+      );
 
   void _showRules() => showModalBottomSheet<void>(
         context: context,
@@ -288,6 +318,13 @@ class _GamePageState extends State<GamePage>
       appBar: AppBar(
         title: const Text('کاربری پازلی'),
         actions: [
+          if (widget.leaderboard != null)
+            IconButton(
+              key: const ValueKey('game_leaderboard'),
+              tooltip: 'لیدربورد',
+              icon: const Icon(Icons.leaderboard_outlined),
+              onPressed: _loaded == null ? null : _showLeaderboard,
+            ),
           IconButton(
             key: const ValueKey('game_achievements'),
             tooltip: 'دستاوردها',
