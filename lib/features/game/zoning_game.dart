@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'arenas.dart';
+
 /// کلید ذخیره وضعیت بازی توی جدول meta.
 const String gameMetaKey = 'game_state';
 
@@ -57,8 +59,9 @@ class ZoningGame {
   /// امتیاز جدول فعلی.
   int boardScore = 0;
 
-  /// امتیاز کلِ قبل از آرناها که یه بار صفر شد. نشون داده نمی‌شه.
+  /// امتیاز کلِ قبل از آرناها که یه بار صفر شد؛ توی آرنای آخر برمی‌گرده.
   int legacyTotal = 0;
+  bool legacyPaid = false;
 
   int _peak = 0;
 
@@ -104,6 +107,17 @@ class ZoningGame {
 
   bool get isFull => !cells.contains(null);
 
+  /// وقتی به آرنای آخر برسه امتیاز قبلیش یه بار اضافه می‌شه. خروجی مقدار
+  /// اضافه‌شده است، یا صفر اگه الان چیزی برای دادن نیست.
+  int claimLegacy() {
+    if (legacyPaid || legacyTotal == 0 || peak < Arena.future.minScore) {
+      return 0;
+    }
+    legacyPaid = true;
+    total = (total + legacyTotal).clamp(0, maxTotal);
+    return legacyTotal;
+  }
+
   /// محله پر شد: یه زمین خالی جدید. امتیاز کل می‌مونه.
   void newBoard() {
     cells.fillRange(0, cells.length, null);
@@ -114,6 +128,7 @@ class ZoningGame {
   String encode() => jsonEncode({
         'v': 2,
         'legacy': legacyTotal,
+        'paid': legacyPaid,
         'total': total,
         'peak': peak,
         'board': boardScore,
@@ -137,6 +152,7 @@ class ZoningGame {
       final saved = (json['total'] as int).clamp(0, maxTotal);
       final total = old ? 0 : saved;
       final legacy = old ? saved : json['legacy'] as int;
+      final paid = !old && (json['paid'] as bool? ?? false);
       final board = json['board'] as int;
       final best = json['best'] as int;
       final peak = old ? 0 : json['peak'] as int;
@@ -149,6 +165,7 @@ class ZoningGame {
         ..best = best
         ..peak = peak
         ..legacyTotal = legacy
+        ..legacyPaid = paid
         ..next = next
         ..after = after;
     } catch (_) {

@@ -246,7 +246,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('آرنای 2: شهرک'), findsOneWidget);
     expect(find.text('0 از 1000'), findsOneWidget);
-    expect(music.playing, Arena.town);
+    // شهرک هنوز قفله، پس آهنگ روستا می‌مونه.
+    expect(music.playing, Arena.village);
 
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -279,5 +280,41 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('آرنای جدید'), findsNothing);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  test('امتیاز قبلی فقط یه بار و توی آرنای آخر برمی‌گرده', () {
+    final game = ZoningGame(Random(1))
+      ..legacyTotal = 1200
+      ..total = 4999;
+    expect(game.claimLegacy(), 0);
+    game.total = 5000;
+    expect(game.claimLegacy(), 1200);
+    expect([game.total, game.peak], [6200, 6200]);
+    expect(ZoningGame.decode(game.encode()).claimLegacy(), 0);
+  });
+
+  testWidgets('رسیدن به آرنای آخر پیام امتیاز قبلی رو نشون می‌ده',
+      (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repo = InMemoryRepository();
+    final start = ZoningGame(Random(1))..next = Zone.home;
+    start.place(0);
+    start
+      ..next = Zone.park
+      ..total = 4999
+      ..legacyTotal = 1200;
+    await repo.setMeta(gameMetaKey, start.encode());
+    await tester.pumpWidget(
+        MaterialApp(home: GamePage(repository: repo, animate: false)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('cell_1')));
+    await tester.pumpAndSettle();
+    expect(find.text('امتیاز قبلیت برگشت!'), findsOneWidget);
+    expect(find.textContaining('1200 امتیازی'), findsOneWidget);
+    await tester.tap(find.text('ایول'));
+    await tester.pumpAndSettle();
+    expect(find.text('امتیاز: 6202'), findsOneWidget);
   });
 }

@@ -135,6 +135,8 @@ Future<void> _restoreGame(TemplateRepository repo, String? saved) async {
   winner
     ..best = max(current.best, backup.best)
     ..peak = max(current.peak, backup.peak)
-    ..legacyTotal = max(current.legacyTotal, backup.legacyTotal);
+    ..legacyTotal = max(current.legacyTotal, backup.legacyTotal)
+    // امتیاز قبلی دو بار داده نشه.
+    ..legacyPaid = current.legacyPaid || backup.legacyPaid;
   await repo.setMeta(gameMetaKey, winner.encode());
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 
@@ -86,6 +87,7 @@ class _GamePageState extends State<GamePage>
       if (status == AnimationStatus.completed) {
         setState(() => _shown = Arena.of(_game.peak));
         _curtain.reset();
+        _grantLegacy();
       }
     });
     _load();
@@ -105,6 +107,35 @@ class _GamePageState extends State<GamePage>
     // رکوردهای قبل از آپدیت همین‌جا دستاوردشون رو می‌گیرن.
     _announce();
     _syncMusic();
+    _grantLegacy();
+  }
+
+  /// امتیاز قبل از آپدیت، با یه پیام که کاربر بفهمه از کجا اومده.
+  void _grantLegacy() {
+    final amount = _game.claimLegacy();
+    if (amount == 0) return;
+    setState(() {});
+    _save();
+    _announce();
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        icon: const Icon(Icons.card_giftcard, size: 48),
+        title: const Text('امتیاز قبلیت برگشت!'),
+        content: Text(
+          'رسیدی به ${Arena.future.label}. $amount امتیازی که قبل از '
+          'آپدیت جمع کرده بودی همین الان به امتیازت اضافه شد.',
+          textAlign: TextAlign.center,
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('ایول'),
+          ),
+        ],
+      ),
+    );
   }
 
   /// دستاوردهای تازه رو یکی‌یکی توی بنر نشون می‌ده.
@@ -132,7 +163,9 @@ class _GamePageState extends State<GamePage>
           peak: _game.peak,
           animate: widget.animate,
           onArena: (arena) {
-            _preview = arena;
+            // آهنگ آرنای قفل لو نمی‌ره؛ آخرین آرنای باز می‌مونه.
+            _preview =
+                arena.minScore <= _game.peak ? arena : Arena.of(_game.peak);
             _syncMusic();
           },
         ),
@@ -208,6 +241,7 @@ class _GamePageState extends State<GamePage>
     _save();
     _announce();
     _syncMusic();
+    if (!_curtain.isAnimating) _grantLegacy();
   }
 
   void _newBoard() {
@@ -353,33 +387,46 @@ class _GamePageState extends State<GamePage>
                 ),
               ),
               const SizedBox(height: 8),
-              FilledButton.icon(
-                key: const ValueKey('game_arenas'),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(200, 44),
-                ),
-                onPressed: _showArenas,
-                icon: const Icon(Icons.keyboard_double_arrow_up),
-                label: Text('آرنای ${_shown.label}'),
-              ),
-              const SizedBox(height: 8),
+              // دکمه‌ی آرنا چسبیده به جدول و هم‌عرضشه.
               Expanded(
-                child: Center(
-                  child: AspectRatio(
-                    aspectRatio: 1,
-                    child: _panel(
-                      GridView.count(
-                      crossAxisCount: ZoningGame.size,
-                      mainAxisSpacing: 6,
-                      crossAxisSpacing: 6,
-                      padding: EdgeInsets.zero,
-                      physics: const NeverScrollableScrollPhysics(),
-                      children: [
-                        for (var i = 0; i < _game.cells.length; i++) _cell(i),
-                      ],
-                    ),
-                    ),
-                  ),
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final side = max(
+                        0.0,
+                        min(box.maxWidth,
+                            box.maxHeight - _arenaButtonHeight - _arenaGap));
+                    return Center(
+                      child: SizedBox(
+                        width: side,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _arenaButton(theme),
+                            const SizedBox(height: _arenaGap),
+                            SizedBox.square(
+                              dimension: side,
+                              child: _panel(
+                                GridView.count(
+                                  crossAxisCount: ZoningGame.size,
+                                  mainAxisSpacing: 6,
+                                  crossAxisSpacing: 6,
+                                  padding: EdgeInsets.zero,
+                                  physics:
+                                      const NeverScrollableScrollPhysics(),
+                                  children: [
+                                    for (var i = 0;
+                                        i < _game.cells.length;
+                                        i++)
+                                      _cell(i),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ),
               const SizedBox(height: 12),
@@ -415,6 +462,32 @@ class _GamePageState extends State<GamePage>
       ),
       );
   }
+
+  static const double _arenaButtonHeight = 40;
+  static const double _arenaGap = 4;
+
+  Widget _arenaButton(ThemeData theme) => SizedBox(
+        width: double.infinity,
+        height: _arenaButtonHeight,
+        child: Material(
+          color: theme.colorScheme.surface.withValues(alpha: 0.86),
+          borderRadius: BorderRadius.circular(14),
+          child: InkWell(
+            key: const ValueKey('game_arenas'),
+            borderRadius: BorderRadius.circular(14),
+            onTap: _showArenas,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text('آرنای ${_shown.label}',
+                    style: theme.textTheme.titleSmall),
+                const SizedBox(width: 6),
+                const Icon(Icons.keyboard_arrow_down),
+              ],
+            ),
+          ),
+        ),
+      );
 
   /// پشت نوشته‌ها و جدول، که روی منظره هم خوانا بمونن.
   Widget _panel(Widget child) => Container(
