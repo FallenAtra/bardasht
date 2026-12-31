@@ -100,6 +100,7 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
           autofocus: true,
           onChanged: (value) => typed = value,
           decoration: const InputDecoration(
+              helperMaxLines: 3,
               helperText: 'تغییر بعدی ۷ روز دیگه؛ امتیازات سر جاشه.'),
         ),
         actions: [

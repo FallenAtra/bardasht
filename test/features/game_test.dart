@@ -18,7 +18,7 @@ class _FakeMusic implements ArenaMusic {
   Future<void> play(Arena arena) async => playing = arena;
 
   @override
-  Future<void> playBattle({bool restart = false}) async => playing = null;
+  Future<void> playBattle() async => playing = null;
 
   @override
   Future<void> pause() async => playing = null;

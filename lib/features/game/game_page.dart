@@ -299,9 +299,6 @@ class _GamePageState extends State<GamePage>
       MaterialPageRoute<void>(
         builder: (_) => RankedPage(
           animate: widget.animate,
-          onMatchStart: () {
-            if (!_muted) widget.music?.playBattle(restart: true);
-          },
           repository: widget.repository,
           api: widget.leaderboard!,
           score: _game.total,

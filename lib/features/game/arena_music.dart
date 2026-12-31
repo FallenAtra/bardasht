@@ -9,8 +9,8 @@ abstract class ArenaMusic {
   /// آهنگ [arena] رو پخش می‌کنه؛ اگه همین الان داره پخش می‌شه کاری نمی‌کنه.
   Future<void> play(Arena arena);
 
-  /// موزیک مسابقه‌ی رنک؛ با [restart] از اول (شروع مسابقه‌ی تازه).
-  Future<void> playBattle({bool restart = false});
+  /// موزیک مسابقه؛ اگه داره پخش می‌شه ادامه پیدا می‌کنه.
+  Future<void> playBattle();
   Future<void> pause();
   Future<void> dispose();
 }
@@ -89,13 +89,12 @@ class DeviceArenaMusic implements ArenaMusic {
   Future<void> play(Arena arena) => _play(arena.name, arenaLength);
 
   @override
-  Future<void> playBattle({bool restart = false}) =>
-      _play('battle', battleLength, restart: restart);
+  Future<void> playBattle() => _play('battle', battleLength);
 
-  Future<void> _play(String track, Duration length, {bool restart = false}) =>
+  Future<void> _play(String track, Duration length) =>
       _queue(() async {
         await _create();
-        if (_track != track || restart) {
+        if (_track != track) {
           _next?.cancel();
           for (final player in _players) {
             await player.stop();

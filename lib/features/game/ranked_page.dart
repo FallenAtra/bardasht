@@ -23,7 +23,6 @@ class RankedPage extends StatefulWidget {
     required this.peak,
     required this.onBonus,
     this.clock,
-    this.onMatchStart,
     this.animate = true,
   });
 
@@ -38,8 +37,6 @@ class RankedPage extends StatefulWidget {
   /// ساعت به میلی‌ثانیه؛ فقط تست‌ها عوضش می‌کنن.
   final int Function()? clock;
 
-  /// مسابقه پیدا شد (برای موزیک از اول).
-  final VoidCallback? onMatchStart;
   final bool animate;
 
   @override
@@ -226,7 +223,6 @@ class _RankedPageState extends State<RankedPage>
       _match = RankedMatch(info.seed);
       _startAt = _now() + info.startsIn;
       _phase = _Phase.playing;
-      widget.onMatchStart?.call();
       await widget.repository.setMeta(rankedPendingKey, info.id);
     } else if (info.status == 'done') {
       _phase = _Phase.result;
