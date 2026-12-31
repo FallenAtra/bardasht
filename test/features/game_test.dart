@@ -216,6 +216,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('دستاورد جدید'), findsNothing);
 
+    await tester.tap(find.byKey(const ValueKey('game_menu')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('game_achievements')));
     await tester.pumpAndSettle();
     expect(find.text('۱ از ۹ تا رو گرفتی'), findsOneWidget);

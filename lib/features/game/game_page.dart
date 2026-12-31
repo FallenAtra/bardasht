@@ -320,33 +320,27 @@ class _GamePageState extends State<GamePage>
       appBar: AppBar(
         title: const Text('کاربری پازلی'),
         actions: [
-          if (widget.leaderboard != null)
-            IconButton(
-              key: const ValueKey('game_leaderboard'),
-              tooltip: 'لیدربورد',
-              icon: const Icon(Icons.leaderboard_outlined),
-              onPressed: _loaded == null ? null : _showLeaderboard,
-            ),
-          IconButton(
-            key: const ValueKey('game_achievements'),
-            tooltip: 'دستاوردها',
-            icon: const Icon(Icons.emoji_events_outlined),
-            onPressed: _loaded == null ? null : _showAchievements,
-          ),
           IconButton(
             key: const ValueKey('game_mute'),
             tooltip: _muted ? 'وصل کردن صدا' : 'قطع صدا',
             icon: Icon(_muted ? Icons.volume_off : Icons.volume_up),
             onPressed: _loaded == null ? null : _toggleMute,
           ),
-          IconButton(
-            key: const ValueKey('game_rules'),
-            tooltip: 'قانون‌ها',
-            icon: const Icon(Icons.help_outline),
-            onPressed: _showRules,
+          Builder(
+            builder: (context) => IconButton(
+              key: const ValueKey('game_menu'),
+              tooltip: 'منو',
+              icon: const Icon(Icons.menu),
+              onPressed: _loaded == null
+                  ? null
+                  : () => Scaffold.of(context).openEndDrawer(),
+            ),
           ),
         ],
       ),
+      // کشیدن از لبه خاموشه که با بازی قاطی نشه؛ فقط با دکمه باز می‌شه.
+      endDrawerEnableOpenDragGesture: false,
+      endDrawer: _menu(),
       body: Stack(
         children: [
           Positioned.fill(child: _body(theme, scheme)),
@@ -383,6 +377,38 @@ class _GamePageState extends State<GamePage>
       ),
     );
   }
+
+  Widget _menu() => Drawer(
+        child: SafeArea(
+          child: ListView(
+            children: [
+              const ListTile(title: Text('کاربری پازلی')),
+              const Divider(),
+              if (widget.leaderboard != null)
+                _menuItem('game_leaderboard', Icons.leaderboard_outlined,
+                    'لیدربورد', _showLeaderboard),
+              _menuItem('game_achievements', Icons.emoji_events_outlined,
+                  'دستاوردها', _showAchievements),
+              _menuItem(
+                  'game_rules', Icons.help_outline, 'قانون‌ها', _showRules),
+            ],
+          ),
+        ),
+      );
+
+  Widget _menuItem(
+          String key, IconData icon, String title, VoidCallback onTap) =>
+      Builder(
+        builder: (context) => ListTile(
+          key: ValueKey(key),
+          leading: Icon(icon),
+          title: Text(title),
+          onTap: () {
+            Navigator.pop(context);
+            onTap();
+          },
+        ),
+      );
 
   Widget _body(ThemeData theme, ColorScheme scheme) {
     return _loaded == null
