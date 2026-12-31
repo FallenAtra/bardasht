@@ -54,6 +54,7 @@ class _GamePageState extends State<GamePage>
 
   /// آرنایی که توی لیست آرناها داره دیده می‌شه (برای آهنگ).
   Arena? _preview;
+  bool _inRanked = false;
 
   /// تا وضعیت قبلی لود نشده null هست، که چیزی روش نوشته نشه.
   ZoningGame? _loaded;
@@ -218,6 +219,8 @@ class _GamePageState extends State<GamePage>
     if (_loaded == null) return;
     if (_muted || !_foreground) {
       widget.music?.pause();
+    } else if (_inRanked) {
+      widget.music?.playBattle();
     } else {
       widget.music?.play(_preview ?? Arena.of(_game.peak));
     }
@@ -290,9 +293,15 @@ class _GamePageState extends State<GamePage>
           content: Text('رنک از آرنای ۳ (۲۰۰۰ امتیاز) باز می‌شه.')));
       return;
     }
+    _inRanked = true;
+    _syncMusic();
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => RankedPage(
+          animate: widget.animate,
+          onMatchStart: () {
+            if (!_muted) widget.music?.playBattle(restart: true);
+          },
           repository: widget.repository,
           api: widget.leaderboard!,
           score: _game.total,
@@ -305,6 +314,7 @@ class _GamePageState extends State<GamePage>
         ),
       ),
     );
+    _inRanked = false;
     if (!mounted) return;
     setState(() {});
     _announce();

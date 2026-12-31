@@ -8,6 +8,9 @@ import 'arenas.dart';
 abstract class ArenaMusic {
   /// آهنگ [arena] رو پخش می‌کنه؛ اگه همین الان داره پخش می‌شه کاری نمی‌کنه.
   Future<void> play(Arena arena);
+
+  /// موزیک مسابقه‌ی رنک؛ با [restart] از اول (شروع مسابقه‌ی تازه).
+  Future<void> playBattle({bool restart = false});
   Future<void> pause();
   Future<void> dispose();
 }
@@ -17,12 +20,14 @@ abstract class ArenaMusic {
 /// همین دو تا پخش‌کننده نوبتی کار می‌کنن.
 class DeviceArenaMusic implements ArenaMusic {
   static const double volume = 0.4;
-  static const Duration length = Duration(seconds: 32);
+  static const Duration arenaLength = Duration(seconds: 32);
+  static const Duration battleLength = Duration(seconds: 76);
   static const Duration overlap = Duration(seconds: 4);
 
   final List<AudioPlayer> _players = [];
   int _current = 0;
-  Arena? _arena;
+  String? _track;
+  Duration _length = arenaLength;
   bool _playing = false;
 
   /// چقدر از دور فعلی گذشته (موقع توقف نمی‌شمره).
@@ -58,12 +63,12 @@ class DeviceArenaMusic implements ArenaMusic {
       ..start();
     _schedule();
     await _players[_current]
-        .play(AssetSource('music/${_arena!.name}.ogg'), volume: volume);
+        .play(AssetSource('music/$_track.ogg'), volume: volume);
   }
 
   void _schedule() {
     _next?.cancel();
-    _next = Timer(length - overlap - _elapsed.elapsed, () {
+    _next = Timer(_length - overlap - _elapsed.elapsed, () {
       _queue(() async {
         if (!_playing) return;
         _current = 1 - _current;
@@ -77,14 +82,22 @@ class DeviceArenaMusic implements ArenaMusic {
   bool get _fading => _looped && _elapsed.elapsed < overlap;
 
   @override
-  Future<void> play(Arena arena) => _queue(() async {
+  Future<void> play(Arena arena) => _play(arena.name, arenaLength);
+
+  @override
+  Future<void> playBattle({bool restart = false}) =>
+      _play('battle', battleLength, restart: restart);
+
+  Future<void> _play(String track, Duration length, {bool restart = false}) =>
+      _queue(() async {
         await _create();
-        if (_arena != arena) {
+        if (_track != track || restart) {
           _next?.cancel();
           for (final player in _players) {
             await player.stop();
           }
-          _arena = arena;
+          _track = track;
+          _length = length;
           _playing = true;
           _looped = false;
           await _start();

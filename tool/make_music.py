@@ -113,6 +113,67 @@ def future():
     return b
 
 out = sys.argv[1]
+
+def encode(x, name):
+    wav = os.path.join(tempfile.gettempdir(), 'track.wav')
+    with wave.open(wav, 'wb') as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
+        w.writeframes((x * 32767).astype(np.int16).tobytes())
+    path = f'{out}/{name}.ogg'
+    subprocess.run(['ffmpeg','-y','-loglevel','error','-i',wav,'-c:a','libvorbis','-q:a','2',path], check=True)
+    print(path, round(float(np.abs(x).max()),2))
+
+def battle():
+    """موزیک مسابقه: تند و جنگی، ۷۶ ثانیه که توی مسابقه تکرار نشه."""
+    length, beat = 76, 60 / 140
+    b = np.zeros(SR * length)
+    def put(at, sig):
+        i = int(at * SR)
+        sig = sig[:max(0, len(b) - i)]
+        b[i:i + len(sig)] += sig
+    def t_of(d): return np.arange(int(d * SR)) / SR
+    def drum(at, f, amp, d=0.45):
+        t = t_of(d)
+        phase = 2 * np.pi * np.cumsum(f * (1 + 0.9 * np.exp(-t * 30))) / SR
+        put(at, amp * np.sin(phase) * np.exp(-t * 9))
+        put(at, amp * 0.25 * rng.standard_normal(len(t)) * np.exp(-t * 45))
+    def tick(at, amp):
+        t = t_of(0.05)
+        put(at, amp * np.diff(rng.standard_normal(len(t) + 1)) * np.exp(-t * 90))
+    def saw(m, d, harmonics):
+        t = t_of(d)
+        return sum(np.sin(2 * np.pi * hz(m) * k * t) / k for k in range(1, harmonics))
+    roots = [38, 38, 34, 36]          # ر، ر، سی‌بمل، دو
+    bars = int(length / (4 * beat)) + 1
+    for bar in range(bars):
+        start, root = bar * 4 * beat, roots[bar % 4]
+        for q, amp in ((0, .5), (1.5, .3), (2, .45), (3, .28), (3.5, .34)):
+            drum(start + q * beat, 55, amp)
+        for q in range(8):
+            at = start + q * beat / 2
+            v = saw(root + (12 if q in (3, 6) else 0), beat / 2, 7)
+            t = t_of(beat / 2)
+            put(at, 0.11 * v * np.clip(t / 0.01, 0, 1) * np.exp(-t * 7))
+            tick(at + beat / 4, 0.03)
+        t = t_of(4 * beat)
+        env = np.clip(t / 0.3, 0, 1) * np.clip((4 * beat - t) / 0.3, 0, 1)
+        for m in (root + 24, root + 31):
+            put(start, 0.035 * env * saw(m, 4 * beat, 5))
+        if bar % 4 == 3:              # ضربِ پرشونده آخر هر چهار میزان
+            for q in range(8):
+                drum(start + 2 * beat + q * beat / 4, 90 - q * 4, 0.12 + q * 0.03, 0.25)
+        if bar >= 8 and bar % 2 == 0:  # شیپور
+            for k, m in enumerate((root + 36, root + 39, root + 43)):
+                t = t_of(beat)
+                env = np.clip(t / 0.05, 0, 1) * np.clip((beat - t) / 0.1, 0, 1)
+                put(start + k * beat, 0.05 * env * saw(m, beat, 6))
+    b *= 0.13 / np.sqrt(np.mean(b ** 2))
+    b = np.tanh(b * 1.2) / 1.2
+    n = FADE * SR
+    b[-n:] *= np.linspace(1, 0, n)
+    b[:SR // 20] *= np.linspace(0, 1, SR // 20)
+    return b
+
 for i, make in enumerate([village, town, city, metropolis, future], 1):
     x = make()
     x *= 0.09 / np.sqrt(np.mean(x**2))           # بلندی یکسان
@@ -121,11 +182,6 @@ for i, make in enumerate([village, town, city, metropolis, future], 1):
     ramp = np.sin(np.linspace(0, np.pi / 2, FADE * SR))
     x[:len(ramp)] *= ramp
     x[-len(ramp):] *= ramp[::-1]
-    wav = os.path.join(tempfile.gettempdir(), 'arena.wav')
-    with wave.open(wav, 'wb') as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
-        w.writeframes((x * 32767).astype(np.int16).tobytes())
     # ogg، چون mp3 موقع تکرار یه مکث کوچیک داره.
-    path = f'{out}/{make.__name__}.ogg'
-    subprocess.run(['ffmpeg','-y','-loglevel','error','-i',wav,'-c:a','libvorbis','-q:a','2',path], check=True)
-    print(path, round(float(np.abs(x).max()),2), round(float(abs(x[0]-x[-1])),4))
+    encode(x, make.__name__)
+encode(battle(), 'battle')

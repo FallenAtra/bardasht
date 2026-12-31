@@ -53,6 +53,7 @@ void main() {
     final api = _FakeApi();
     var now = 100000;
     final bonuses = <int>[];
+    var starts = 0;
     await tester.pumpWidget(MaterialApp(
       home: RankedPage(
         repository: repo,
@@ -61,6 +62,8 @@ void main() {
         peak: 2500,
         onBonus: (amount) async => bonuses.add(amount),
         clock: () => now,
+        onMatchStart: () => starts++,
+        animate: false,
       ),
     ));
     await tester.pump();
@@ -85,6 +88,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('بردی!'), findsOneWidget);
     expect(bonuses, [24]);
+    expect(starts, 1);
     expect(await repo.getMeta(rankedPendingKey), '');
     await tester.pumpWidget(const SizedBox());
   });

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/digits.dart';
 import '../../data/template_repository.dart';
+import 'battle_scene.dart';
 import 'leaderboard_api.dart';
 import 'leaderboard_page.dart';
 import 'ranked_match.dart';
@@ -22,6 +23,8 @@ class RankedPage extends StatefulWidget {
     required this.peak,
     required this.onBonus,
     this.clock,
+    this.onMatchStart,
+    this.animate = true,
   });
 
   final TemplateRepository repository;
@@ -35,11 +38,39 @@ class RankedPage extends StatefulWidget {
   /// ساعت به میلی‌ثانیه؛ فقط تست‌ها عوضش می‌کنن.
   final int Function()? clock;
 
+  /// مسابقه پیدا شد (برای موزیک از اول).
+  final VoidCallback? onMatchStart;
+  final bool animate;
+
   @override
   State<RankedPage> createState() => _RankedPageState();
 }
 
-class _RankedPageState extends State<RankedPage> {
+class _RankedPageState extends State<RankedPage>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _motion =
+      AnimationController(vsync: this, duration: BattleScene.loop);
+
+  /// رنگ‌های جنگی، جدا از تم برنامه.
+  static final ThemeData _theme = ThemeData(
+    useMaterial3: true,
+    fontFamily: 'Vazirmatn',
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: const Color(0xFFD7381C),
+      brightness: Brightness.dark,
+    ),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!widget.animate || MediaQuery.disableAnimationsOf(context)) {
+      _motion.stop();
+    } else if (!_motion.isAnimating) {
+      _motion.repeat();
+    }
+  }
+
   static const Duration _tick = Duration(milliseconds: 200);
   static const int _pollEvery = 1000;
 
@@ -75,6 +106,7 @@ class _RankedPageState extends State<RankedPage> {
   @override
   void dispose() {
     _timer?.cancel();
+    _motion.dispose();
     super.dispose();
   }
 
@@ -181,6 +213,7 @@ class _RankedPageState extends State<RankedPage> {
       _match = RankedMatch(info.seed);
       _startAt = _now() + info.startsIn;
       _phase = _Phase.playing;
+      widget.onMatchStart?.call();
       await widget.repository.setMeta(rankedPendingKey, info.id);
     } else if (info.status == 'done') {
       _phase = _Phase.result;
@@ -255,12 +288,32 @@ class _RankedPageState extends State<RankedPage> {
           _confirmLeave();
         }
       },
-      child: Scaffold(
-        appBar: AppBar(title: const Text('مسابقه‌ی رنک')),
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: _content(Theme.of(context)),
+      child: Theme(
+        data: _theme,
+        child: Scaffold(
+          appBar: AppBar(title: const Text('مسابقه‌ی رنک')),
+          body: RepaintBoundary(
+            child: CustomPaint(
+              painter: BattleScene(motion: _motion),
+              child: RepaintBoundary(
+                child: SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: _theme.colorScheme.surface
+                            .withValues(alpha: 0.82),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Builder(
+                        builder: (c) => _content(Theme.of(c)),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),
