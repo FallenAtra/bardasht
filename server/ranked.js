@@ -1,9 +1,8 @@
-// مسابقه‌ی ranked. گوشی هر حدود ۱ ثانیه همه‌ی حرکت‌هاش رو می‌فرسته؛ امتیاز
+// مسابقه: کژوال (با ربات، بدون امتیاز رنک) و رنک (فقط آدم با آدم). گوشی هر حدود ۱ ثانیه همه‌ی حرکت‌هاش رو می‌فرسته؛ امتیاز
 // رو سرور خودش از روی حرکت‌ها حساب می‌کنه.
-import { botMoves, createMatch, place, DURATION } from "./match.js";
+import { botMoves, createMatch, levelOf, place, DURATION } from "./match.js";
 
 const UNLOCK_SCORE = 2000; // آرنای ۳
-const SEARCH = 10000; // این‌قدر دنبال آدم می‌گردیم، بعد ربات
 const ALIVE = 4000; // صف‌نشینی که این‌قدر خبری ازش نیست حساب نمی‌شه
 const COUNTDOWN = 4000;
 const GIVE_UP = DURATION + 10000; // بعد از این منتظر حرکت‌های طرف مقابل نمی‌مونیم
@@ -21,18 +20,21 @@ function replay(seed, moves, until = DURATION) {
 const load = (db, id) => db.prepare("SELECT * FROM matches WHERE id = ?").bind(id).first();
 const change = async (db, sql, ...args) => (await db.prepare(sql).bind(...args).run()).meta.changes;
 
-// فقط یه بار: برد و باخت و امتیاز رنک.
+// فقط یه بار: برد و باخت و امتیاز رنک. مسابقه‌ی با ربات روی رنک اثر نداره.
 async function finish(db, id) {
   if (!(await change(db, "UPDATE matches SET status = 'done' WHERE id = ? AND status = 'play'", id))) return;
   const m = await load(db, id);
   const bot = m.p2 === null;
   const s1 = replay(m.seed, JSON.parse(m.moves1));
   const s2 = replay(m.seed, JSON.parse(m.moves2));
-  // برد ۳۰ تا ۳۵، باخت ۱۰ تا ۱۵؛ جلوی ربات نصف. امتیاز رنک زیر صفر نمی‌ره.
-  const win = () => (bot ? between(15, 17) : between(30, 35));
-  const loss = () => (bot ? -between(5, 7) : -between(10, 15));
-  const sides = [[m.p1, s1, s2, "delta1"]];
-  if (!bot) sides.push([m.p2, s2, s1, "delta2"]);
+  if (bot) {
+    await change(db, "UPDATE matches SET delta1 = 0 WHERE id = ?", id);
+    return;
+  }
+  // برد ۳۰ تا ۳۵، باخت ۱۰ تا ۱۵. امتیاز رنک زیر صفر نمی‌ره.
+  const win = () => between(30, 35);
+  const loss = () => -between(10, 15);
+  const sides = [[m.p1, s1, s2, "delta1"], [m.p2, s2, s1, "delta2"]];
   for (const [player, mine, theirs, column] of sides) {
     const want = mine > theirs ? win() : mine < theirs ? loss() : 0;
     const { rating } = await db.prepare("SELECT rating FROM players WHERE id = ?").bind(player).first();
@@ -50,7 +52,7 @@ async function view(db, m, me, now) {
   const bot = m.p2 === null;
   const elapsed = now - m.start_at;
   const theirMoves = JSON.parse(first ? m.moves2 : m.moves1);
-  let opponent = { name: "ربات", bot: true };
+  let opponent = { name: `ربات ${levelOf(m.seed).name}`, bot: true };
   if (!bot) {
     const other = await db.prepare("SELECT name FROM players WHERE id = ?").bind(first ? m.p2 : m.p1).first();
     opponent = { name: other.name, bot: false };
@@ -81,6 +83,15 @@ async function find(db, me, body, now) {
   }
   await change(db, "DELETE FROM matches WHERE seen_at < ? AND status != 'play'", now - 86400000);
 
+  const id = crypto.randomUUID();
+  const seed = crypto.getRandomValues(new Uint32Array(1))[0] || 1;
+  if (body?.mode === "casual") {
+    await change(db,
+      "INSERT INTO matches (id, seed, p1, status, seen_at, start_at, moves2) VALUES (?, ?, ?, 'play', ?, ?, ?)",
+      id, seed, me.id, now, now + COUNTDOWN, JSON.stringify(botMoves(seed)));
+    return view(db, await load(db, id), me, now);
+  }
+
   const waiting = await db
     .prepare("SELECT id FROM matches WHERE status = 'wait' AND seen_at > ? AND p1 != ? ORDER BY seen_at LIMIT 1")
     .bind(now - ALIVE, me.id).first();
@@ -89,8 +100,6 @@ async function find(db, me, body, now) {
     me.id, now + COUNTDOWN, waiting.id))) {
     return view(db, await load(db, waiting.id), me, now);
   }
-  const id = crypto.randomUUID();
-  const seed = crypto.getRandomValues(new Uint32Array(1))[0] || 1;
   await change(db, "INSERT INTO matches (id, seed, p1, status, seen_at) VALUES (?, ?, ?, 'wait', ?)",
     id, seed, me.id, now);
   return { id, status: "wait" };
@@ -113,14 +122,7 @@ async function state(db, me, body, now) {
   if (!m || (m.p1 !== me.id && m.p2 !== me.id)) return { error: "no_match", code: 404 };
 
   if (m.status === "wait") {
-    const since = body?.waited; // چند میلی‌ثانیه‌ست که منتظره
-    if (Number.isInteger(since) && since >= SEARCH) {
-      await change(db,
-        "UPDATE matches SET status = 'play', start_at = ?, moves2 = ? WHERE id = ? AND status = 'wait'",
-        now + COUNTDOWN, JSON.stringify(botMoves(m.seed)), m.id);
-    } else {
-      await change(db, "UPDATE matches SET seen_at = ? WHERE id = ? AND status = 'wait'", now, m.id);
-    }
+    await change(db, "UPDATE matches SET seen_at = ? WHERE id = ? AND status = 'wait'", now, m.id);
     return view(db, await load(db, m.id), me, now);
   }
 

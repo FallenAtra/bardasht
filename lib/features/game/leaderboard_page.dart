@@ -33,6 +33,7 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
     'name_taken': 'این اسم رو یکی دیگه برداشته.',
     'bad_name': 'اسم باید ۳ تا ۲۰ حرف یا عدد باشه.',
     'offline': 'وصل نشد. اینترنت رو چک کن.',
+    'too_soon': 'هنوز ۷ روز از تغییر قبلی نگذشته.',
   };
 
   @override
@@ -86,6 +87,52 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
         _board = await widget.api.submit(token, widget.score);
       });
 
+  Future<void> _askName() async {
+    var typed = _board?.me?.name ?? '';
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('اسم تازه'),
+        content: TextFormField(
+          key: const ValueKey('lb_new_name'),
+          initialValue: typed,
+          maxLength: 20,
+          autofocus: true,
+          onChanged: (value) => typed = value,
+          decoration: const InputDecoration(
+              helperText: 'تغییر بعدی ۷ روز دیگه؛ امتیازات سر جاشه.'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('بی‌خیال'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, typed.trim()),
+            child: const Text('عوضش کن'),
+          ),
+        ],
+      ),
+    );
+    if (name == null || name.isEmpty || !mounted) return;
+    await _run(() async {
+      _board = await widget.api.rename(_token!, name);
+      await widget.repository.setMeta(lbNameKey, _board!.me!.name);
+    });
+  }
+
+  Widget _renameButton(int renameIn) {
+    const day = 86400000;
+    return TextButton.icon(
+      key: const ValueKey('lb_rename'),
+      onPressed: _busy || renameIn > 0 ? null : _askName,
+      icon: const Icon(Icons.edit),
+      label: Text(renameIn > 0
+          ? 'تغییر اسم تا ${faDigits((renameIn + day - 1) ~/ day)} روز دیگه'
+          : 'تغییر اسم'),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -109,7 +156,10 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
         body: TabBarView(
           children: [
             _list(theme, [
-              if (board?.me != null) _row(board!.rank!, board.me!, mine: true),
+              if (board?.me != null) ...[
+                _row(board!.rank!, board.me!, mine: true),
+                _renameButton(board.renameIn),
+              ],
               if (board != null) ...[
                 _heading(theme, board.top.isEmpty),
                 for (var i = 0; i < board.top.length; i++)

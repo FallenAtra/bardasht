@@ -67,6 +67,7 @@ class Board {
     required this.top,
     this.me,
     this.rank,
+    this.renameIn = 0,
     this.rankedTop = const [],
     this.rankedMe,
     this.rankedRank,
@@ -79,6 +80,9 @@ class Board {
   final List<LeaderRow> top;
   final LeaderRow? me;
   final int? rank;
+
+  /// چند میلی‌ثانیه تا تغییر اسم بعدی.
+  final int renameIn;
 
   static Board fromJson(Map<String, dynamic> json) {
     LeaderRow row(Map<String, dynamic> r) =>
@@ -105,6 +109,7 @@ class Board {
       ],
       me: me == null ? null : row(me),
       rank: me?['rank'] as int?,
+      renameIn: me?['renameIn'] as int? ?? 0,
     );
   }
 }
@@ -121,8 +126,10 @@ abstract class LeaderboardApi {
   Future<String> join(String name);
   Future<Board> submit(String token, int score);
   Future<Board> board(String? token);
+  Future<Board> rename(String token, String name);
 
-  Future<RankedInfo> findMatch(String token, int peak);
+  /// [casual] با ربات و بدون امتیاز رنک.
+  Future<RankedInfo> findMatch(String token, int peak, {bool casual = false});
 
   /// [moves] همه‌ی حرکت‌های خودت از اول مسابقه‌ست (`[ms, خونه]`).
   Future<RankedInfo> matchState(
@@ -130,7 +137,6 @@ abstract class LeaderboardApi {
     String id, {
     List<List<int>>? moves,
     bool finished = false,
-    int waited = 0,
   });
 
   Future<void> cancelMatch(String token);
@@ -175,9 +181,14 @@ class HttpLeaderboard implements LeaderboardApi {
       Board.fromJson(await _post('/score', {'score': score}, token));
 
   @override
-  Future<RankedInfo> findMatch(String token, int peak) async =>
-      RankedInfo.fromJson(
-          await _post('/ranked/find', {'peak': peak}, token));
+  Future<RankedInfo> findMatch(String token, int peak,
+          {bool casual = false}) async =>
+      RankedInfo.fromJson(await _post('/ranked/find',
+          {'peak': peak, 'mode': casual ? 'casual' : 'ranked'}, token));
+
+  @override
+  Future<Board> rename(String token, String name) async =>
+      Board.fromJson(await _post('/rename', {'name': name}, token));
 
   @override
   Future<RankedInfo> matchState(
@@ -185,7 +196,6 @@ class HttpLeaderboard implements LeaderboardApi {
     String id, {
     List<List<int>>? moves,
     bool finished = false,
-    int waited = 0,
   }) async =>
       RankedInfo.fromJson(await _post(
           '/ranked/state',
@@ -193,7 +203,6 @@ class HttpLeaderboard implements LeaderboardApi {
             'id': id,
             if (moves != null) 'moves': moves,
             'final': finished,
-            'waited': waited,
           },
           token));
 

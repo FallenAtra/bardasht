@@ -16,7 +16,8 @@ class _FakeApi implements LeaderboardApi {
   Future<Board> submit(String token, int score) async => const Board(top: []);
 
   @override
-  Future<RankedInfo> findMatch(String token, int peak) async =>
+  Future<RankedInfo> findMatch(String token, int peak,
+          {bool casual = false}) async =>
       const RankedInfo(id: 'm', status: 'play', seed: 42, opponent: 'ربات');
 
   @override
@@ -25,7 +26,6 @@ class _FakeApi implements LeaderboardApi {
     String id, {
     List<List<int>>? moves,
     bool finished = false,
-    int waited = 0,
   }) async {
     sent = moves ?? sent;
     return finished

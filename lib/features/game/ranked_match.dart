@@ -40,8 +40,10 @@ class RankedMatch {
   bool isLocked(int ms) => ms < lockedUntil;
   bool isOver(int ms) => ms >= duration;
 
-  /// چند امتیاز منفیِ هنوز حساب‌شونده (۰ یا ۱)، برای نوار هشدار.
-  int strikes(int ms) => _negatives.where((t) => ms - t <= window).length;
+  /// چه کسری از مهلتِ آخرین منفی مونده (۱ تا ۰)، برای خالی شدنِ نوار.
+  double strikeLeft(int ms) => _negatives.isEmpty
+      ? 0
+      : ((window - (ms - _negatives.last)) / window).clamp(0.0, 1.0);
 
   Iterable<int> _neighbours(int i) sync* {
     final row = i ~/ size;

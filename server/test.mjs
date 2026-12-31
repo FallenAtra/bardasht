@@ -6,7 +6,7 @@ import worker from "./dist/worker.js";
 import { botMoves } from "./match.js";
 
 const sqlite = new DatabaseSync(":memory:");
-for (const file of ["./schema.sql", "./schema_ranked.sql"]) {
+for (const file of ["./schema.sql", "./schema_ranked.sql", "./schema_rename.sql"]) {
   sqlite.exec(readFileSync(new URL(file, import.meta.url), "utf8"));
 }
 const DB = {
@@ -47,7 +47,7 @@ for (let i = 0; i < 12; i++) {
 const [, b] = await call("/board", undefined, ali.token);
 assert.equal(b.top.length, 10);
 assert.equal(b.top[0].score, 211);
-assert.deepEqual(b.me, { name: "علیرضا", score: 100, rank: 13 });
+assert.deepEqual(b.me, { name: "علیرضا", score: 100, rank: 13, renameIn: 0 });
 assert.equal((await call("/board"))[1].me, null);
 // ranked: ساعت ساختگی
 let clock = 1_000_000;
@@ -95,19 +95,34 @@ assert.equal((await rating(p1)).rank, 1);
 await post("/ranked/state", { id: wait.id, final: true }, p1);
 assert.equal((await rating(p1)).rating, s.result.delta);
 
-// ربات بعد از ۱۰ ثانیه؛ بازیکن هیچ کاری نمی‌کنه و می‌ره.
-const before = (await rating(p1)).rating;
-const solo = await post("/ranked/find", {}, p1);
-clock += 10000;
-const bot = await post("/ranked/state", { id: solo.id, waited: 10000 }, p1);
-assert.equal(bot.opponent.bot, true);
-assert.equal(bot.opponent.score, 0);
+// کژوال: فوری با ربات، بدون اثر روی رنک.
+const before = await rating(p1);
+const solo = await post("/ranked/find", { mode: "casual" }, p1);
+assert.equal(solo.status, "play");
+assert.equal(solo.opponent.bot, true);
+assert.match(solo.opponent.name, /^ربات (ضعیف|متوسط|قوی)$/);
 clock += 120000;
-assert.equal((await post("/ranked/find", {}, p1)).status, "wait"); // قبلی بسته شد
-const lost = before - (await rating(p1)).rating;
-assert.ok(lost >= 5 && lost <= 7, "lost " + lost);
+const over = await post("/ranked/state", { id: solo.id, final: true }, p1);
+assert.equal(over.status, "done");
+assert.equal(over.result.delta, 0);
+assert.deepEqual(await rating(p1), before);
+// رنک هیچ‌وقت ربات نمی‌شه.
+const lonely = await post("/ranked/find", {}, p1);
+clock += 60000;
+assert.equal((await post("/ranked/state", { id: lonely.id, waited: 60000 }, p1)).status, "wait");
 await post("/ranked/cancel", {}, p1);
 const fallen = await join("fallen", 1990);
 assert.equal((await post("/ranked/find", { peak: 2004 }, fallen)).status, "wait");
 await post("/ranked/cancel", {}, fallen);
+
+// تغییر اسم
+assert.equal((await call("/rename", { name: "ranker b" }, p1))[0], 409);
+const [code, renamed] = await call("/rename", { name: "قهرمان" }, p1);
+assert.equal(code, 200);
+assert.equal(renamed.me.name, "قهرمان");
+assert.equal(renamed.me.renameIn, 7 * 86400000);
+assert.equal(renamed.ranked.me.rating, before.rating);
+assert.equal((await call("/rename", { name: "دوباره" }, p1))[0], 429);
+clock += 7 * 86400000;
+assert.equal((await call("/rename", { name: "دوباره" }, p1))[0], 200);
 console.log("ok");

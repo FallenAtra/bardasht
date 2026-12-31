@@ -68,30 +68,57 @@ function place(m, i, ms) {
   return gain;
 }
 
-// حرکت‌های ربات برای کل مسابقه: [[ms, خونه], ...]. خوب بازی می‌کنه ولی گاهی اشتباه.
-function botMoves(seed, random = Math.random) {
+// سه سطح ربات: فاصله‌ی دو حرکت (میلی‌ثانیه)، احتمال حرکت رندوم و اینکه
+// قطعه‌ی بعدی رو هم حساب می‌کنه یا نه.
+const LEVELS = [
+  { name: "ضعیف", min: 1500, max: 2600, mistake: 0.3, ahead: false },
+  { name: "متوسط", min: 1200, max: 1900, mistake: 0.12, ahead: false },
+  { name: "قوی", min: 900, max: 1400, mistake: 0.03, ahead: true },
+];
+// سطح از seed درمیاد، پس رندومه و لازم نیست جدا ذخیره شه.
+const levelOf = (seed) => LEVELS[(seed >>> 0) % LEVELS.length];
+
+// ارزش یه خونه از نظر ربات.
+function value(m, i, ahead) {
+  const gain = gainAt(m, i);
+  if (!ahead) return gain;
+  // بهترین جای قطعه‌ی بعدی، اگه این یکی اینجا بره.
+  const tile = m.next;
+  m.cells[i] = tile;
+  m.next = m.after;
+  let best = -8;
+  for (let j = 0; j < m.cells.length; j++) if (!m.cells[j]) best = Math.max(best, gainAt(m, j));
+  m.next = tile;
+  m.cells[i] = null;
+  return gain + 0.7 * Math.max(best, 0);
+}
+
+// حرکت‌های ربات برای کل مسابقه: [[ms, خونه], ...].
+function botMoves(seed, random = Math.random, level = levelOf(seed)) {
   const m = createMatch(seed);
-  const mistake = 0.2 + random() * 0.25;
   const moves = [];
   let ms = 0;
   for (;;) {
-    ms = Math.max(ms + 1400 + Math.floor(random() * 1200), m.lockedUntil);
+    ms = Math.max(ms + level.min + Math.floor(random() * (level.max - level.min)), m.lockedUntil);
     if (ms >= DURATION) return moves;
     const free = m.cells.map((c, i) => (c ? -1 : i)).filter((i) => i >= 0);
     let cell = free[Math.floor(random() * free.length)];
-    if (random() >= mistake) {
-      for (const i of free) if (gainAt(m, i) > gainAt(m, cell)) cell = i;
+    if (random() >= level.mistake) {
+      let best = value(m, cell, level.ahead);
+      for (const i of free) {
+        const v = value(m, i, level.ahead);
+        if (v > best) [best, cell] = [v, i];
+      }
     }
     place(m, cell, ms);
     moves.push([ms, cell]);
   }
 }
 
-// مسابقه‌ی ranked. گوشی هر حدود ۱ ثانیه همه‌ی حرکت‌هاش رو می‌فرسته؛ امتیاز
+// مسابقه: کژوال (با ربات، بدون امتیاز رنک) و رنک (فقط آدم با آدم). گوشی هر حدود ۱ ثانیه همه‌ی حرکت‌هاش رو می‌فرسته؛ امتیاز
 // رو سرور خودش از روی حرکت‌ها حساب می‌کنه.
 
 const UNLOCK_SCORE = 2000; // آرنای ۳
-const SEARCH = 10000; // این‌قدر دنبال آدم می‌گردیم، بعد ربات
 const ALIVE = 4000; // صف‌نشینی که این‌قدر خبری ازش نیست حساب نمی‌شه
 const COUNTDOWN = 4000;
 const GIVE_UP = DURATION + 10000; // بعد از این منتظر حرکت‌های طرف مقابل نمی‌مونیم
@@ -109,18 +136,21 @@ function replay(seed, moves, until = DURATION) {
 const load = (db, id) => db.prepare("SELECT * FROM matches WHERE id = ?").bind(id).first();
 const change = async (db, sql, ...args) => (await db.prepare(sql).bind(...args).run()).meta.changes;
 
-// فقط یه بار: برد و باخت و امتیاز رنک.
+// فقط یه بار: برد و باخت و امتیاز رنک. مسابقه‌ی با ربات روی رنک اثر نداره.
 async function finish(db, id) {
   if (!(await change(db, "UPDATE matches SET status = 'done' WHERE id = ? AND status = 'play'", id))) return;
   const m = await load(db, id);
   const bot = m.p2 === null;
   const s1 = replay(m.seed, JSON.parse(m.moves1));
   const s2 = replay(m.seed, JSON.parse(m.moves2));
-  // برد ۳۰ تا ۳۵، باخت ۱۰ تا ۱۵؛ جلوی ربات نصف. امتیاز رنک زیر صفر نمی‌ره.
-  const win = () => (bot ? between(15, 17) : between(30, 35));
-  const loss = () => (bot ? -between(5, 7) : -between(10, 15));
-  const sides = [[m.p1, s1, s2, "delta1"]];
-  if (!bot) sides.push([m.p2, s2, s1, "delta2"]);
+  if (bot) {
+    await change(db, "UPDATE matches SET delta1 = 0 WHERE id = ?", id);
+    return;
+  }
+  // برد ۳۰ تا ۳۵، باخت ۱۰ تا ۱۵. امتیاز رنک زیر صفر نمی‌ره.
+  const win = () => between(30, 35);
+  const loss = () => -between(10, 15);
+  const sides = [[m.p1, s1, s2, "delta1"], [m.p2, s2, s1, "delta2"]];
   for (const [player, mine, theirs, column] of sides) {
     const want = mine > theirs ? win() : mine < theirs ? loss() : 0;
     const { rating } = await db.prepare("SELECT rating FROM players WHERE id = ?").bind(player).first();
@@ -138,7 +168,7 @@ async function view(db, m, me, now) {
   const bot = m.p2 === null;
   const elapsed = now - m.start_at;
   const theirMoves = JSON.parse(first ? m.moves2 : m.moves1);
-  let opponent = { name: "ربات", bot: true };
+  let opponent = { name: `ربات ${levelOf(m.seed).name}`, bot: true };
   if (!bot) {
     const other = await db.prepare("SELECT name FROM players WHERE id = ?").bind(first ? m.p2 : m.p1).first();
     opponent = { name: other.name, bot: false };
@@ -169,6 +199,15 @@ async function find(db, me, body, now) {
   }
   await change(db, "DELETE FROM matches WHERE seen_at < ? AND status != 'play'", now - 86400000);
 
+  const id = crypto.randomUUID();
+  const seed = crypto.getRandomValues(new Uint32Array(1))[0] || 1;
+  if (body?.mode === "casual") {
+    await change(db,
+      "INSERT INTO matches (id, seed, p1, status, seen_at, start_at, moves2) VALUES (?, ?, ?, 'play', ?, ?, ?)",
+      id, seed, me.id, now, now + COUNTDOWN, JSON.stringify(botMoves(seed)));
+    return view(db, await load(db, id), me, now);
+  }
+
   const waiting = await db
     .prepare("SELECT id FROM matches WHERE status = 'wait' AND seen_at > ? AND p1 != ? ORDER BY seen_at LIMIT 1")
     .bind(now - ALIVE, me.id).first();
@@ -177,8 +216,6 @@ async function find(db, me, body, now) {
     me.id, now + COUNTDOWN, waiting.id))) {
     return view(db, await load(db, waiting.id), me, now);
   }
-  const id = crypto.randomUUID();
-  const seed = crypto.getRandomValues(new Uint32Array(1))[0] || 1;
   await change(db, "INSERT INTO matches (id, seed, p1, status, seen_at) VALUES (?, ?, ?, 'wait', ?)",
     id, seed, me.id, now);
   return { id, status: "wait" };
@@ -201,14 +238,7 @@ async function state(db, me, body, now) {
   if (!m || (m.p1 !== me.id && m.p2 !== me.id)) return { error: "no_match", code: 404 };
 
   if (m.status === "wait") {
-    const since = body?.waited; // چند میلی‌ثانیه‌ست که منتظره
-    if (Number.isInteger(since) && since >= SEARCH) {
-      await change(db,
-        "UPDATE matches SET status = 'play', start_at = ?, moves2 = ? WHERE id = ? AND status = 'wait'",
-        now + COUNTDOWN, JSON.stringify(botMoves(m.seed)), m.id);
-    } else {
-      await change(db, "UPDATE matches SET seen_at = ? WHERE id = ? AND status = 'wait'", now, m.id);
-    }
+    await change(db, "UPDATE matches SET seen_at = ? WHERE id = ? AND status = 'wait'", now, m.id);
     return view(db, await load(db, m.id), me, now);
   }
 
@@ -259,6 +289,7 @@ async function rankBoard(db, me, top) {
 // لیدربورد «برداشت» روی Cloudflare Workers + D1 (اتصال دیتابیس با اسم DB).
 // POST /join  {name}          → {token, name}
 // POST /score {score}         → برد  (توکن توی هدر Authorization)
+// POST /rename {name}         → برد  (هر ۷ روز یه بار؛ آمار دست نمی‌خوره)
 // GET  /board                 → {top: [{name, score}], me: {name, score, rank} | null,
 //                                 ranked: {top: [{name, rating, wins}], me}}
 // POST /ranked/find | state | cancel  → server/ranked.js
@@ -267,6 +298,8 @@ async function rankBoard(db, me, top) {
 
 const MAX_SCORE = 999999;
 const TOP = 10;
+const RENAME_EVERY = 7 * 86400000;
+const renameAt = (p) => (p.renamed_at ? p.renamed_at + RENAME_EVERY : 0);
 
 const fail = (status, error) => Response.json({ error }, { status });
 
@@ -289,7 +322,7 @@ async function hash(token) {
 async function player(request, db) {
   const token = (request.headers.get("Authorization") || "").replace("Bearer ", "");
   if (!token) return null;
-  return db.prepare("SELECT id, name, score, updated_at FROM players WHERE token_hash = ?")
+  return db.prepare("SELECT id, name, score, updated_at, renamed_at FROM players WHERE token_hash = ?")
     .bind(await hash(token)).first();
 }
 
@@ -303,7 +336,8 @@ async function board(db, me) {
     const { ahead } = await db
       .prepare("SELECT COUNT(*) AS ahead FROM players WHERE score > ? OR (score = ? AND updated_at < ?)")
       .bind(me.score, me.score, me.updated_at).first();
-    mine = { name: me.name, score: me.score, rank: ahead + 1 };
+    const renameIn = Math.max(0, renameAt(me) - Date.now());
+    mine = { name: me.name, score: me.score, rank: ahead + 1, renameIn };
   }
   return Response.json({ top: results, me: mine, ranked: await rankBoard(db, me, TOP) });
 }
@@ -345,6 +379,23 @@ export default {
         throw e;
       }
       return Response.json({ token, name });
+    }
+
+    if (path === "/rename") {
+      const me = await player(request, db);
+      if (!me) return fail(401, "unknown_player");
+      const name = cleanName(body?.name);
+      if (!name) return fail(400, "bad_name");
+      if (name === me.name) return board(db, me);
+      if (renameAt(me) > Date.now()) return fail(429, "too_soon");
+      try {
+        await db.prepare("UPDATE players SET name = ?, name_key = ?, renamed_at = ? WHERE id = ?")
+          .bind(name, nameKey(name), Date.now(), me.id).run();
+      } catch (e) {
+        if (String(e).includes("UNIQUE")) return fail(409, "name_taken");
+        throw e;
+      }
+      return board(db, { ...me, name, renamed_at: Date.now() });
     }
 
     if (path === "/score") {

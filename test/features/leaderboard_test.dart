@@ -14,9 +14,11 @@ class _FakeApi implements LeaderboardApi {
 
   int? sent;
 
+  String name = 'علی';
+
   Board _board(bool mine) => Board(
         top: const [(name: 'سارا', score: 900)],
-        me: mine ? (name: 'علی', score: sent!) : null,
+        me: mine ? (name: name, score: sent!) : null,
         rank: mine ? 2 : null,
       );
 
@@ -29,6 +31,12 @@ class _FakeApi implements LeaderboardApi {
   @override
   Future<Board> submit(String token, int score) async {
     sent = score;
+    return _board(true);
+  }
+
+  @override
+  Future<Board> rename(String token, String newName) async {
+    name = newName;
     return _board(true);
   }
 
@@ -60,6 +68,15 @@ void main() {
     expect(api.sent, 320);
     expect(find.text('علی (خودت)'), findsOneWidget);
     expect(await repo.getMeta(lbTokenKey), 'secret');
+
+    await tester.tap(find.byKey(const ValueKey('lb_rename')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('lb_new_name')), 'علی نو');
+    await tester.tap(find.text('عوضش کن'));
+    await tester.pumpAndSettle();
+    expect(find.text('علی نو (خودت)'), findsOneWidget);
+    expect(await repo.getMeta(lbNameKey), 'علی نو');
 
     // بعد از نصب دوباره، بکاپ همون بازیکن رو برمی‌گردونه.
     final data = parseBackup(await buildBackup(repo, DateTime(2026)));

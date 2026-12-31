@@ -290,7 +290,7 @@ class _GamePageState extends State<GamePage>
   Future<void> _showRanked() async {
     if (_game.peak < Arena.city.minScore) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('رنک از آرنای ۳ (۲۰۰۰ امتیاز) باز می‌شه.')));
+          content: Text('مسابقه از آرنای ۳ (۲۰۰۰ امتیاز) باز می‌شه.')));
       return;
     }
     _inRanked = true;
@@ -431,7 +431,7 @@ class _GamePageState extends State<GamePage>
                     _game.peak < Arena.city.minScore
                         ? Icons.lock_outline
                         : Icons.sports_kabaddi,
-                    'مسابقه‌ی رنک',
+                    'مسابقه',
                     _showRanked),
               if (widget.leaderboard != null)
                 _menuItem('game_leaderboard', Icons.leaderboard_outlined,

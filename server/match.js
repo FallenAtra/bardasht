@@ -67,19 +67,47 @@ export function place(m, i, ms) {
   return gain;
 }
 
-// حرکت‌های ربات برای کل مسابقه: [[ms, خونه], ...]. خوب بازی می‌کنه ولی گاهی اشتباه.
-export function botMoves(seed, random = Math.random) {
+// سه سطح ربات: فاصله‌ی دو حرکت (میلی‌ثانیه)، احتمال حرکت رندوم و اینکه
+// قطعه‌ی بعدی رو هم حساب می‌کنه یا نه.
+export const LEVELS = [
+  { name: "ضعیف", min: 1500, max: 2600, mistake: 0.3, ahead: false },
+  { name: "متوسط", min: 1200, max: 1900, mistake: 0.12, ahead: false },
+  { name: "قوی", min: 900, max: 1400, mistake: 0.03, ahead: true },
+];
+// سطح از seed درمیاد، پس رندومه و لازم نیست جدا ذخیره شه.
+export const levelOf = (seed) => LEVELS[(seed >>> 0) % LEVELS.length];
+
+// ارزش یه خونه از نظر ربات.
+function value(m, i, ahead) {
+  const gain = gainAt(m, i);
+  if (!ahead) return gain;
+  // بهترین جای قطعه‌ی بعدی، اگه این یکی اینجا بره.
+  const tile = m.next;
+  m.cells[i] = tile;
+  m.next = m.after;
+  let best = -8;
+  for (let j = 0; j < m.cells.length; j++) if (!m.cells[j]) best = Math.max(best, gainAt(m, j));
+  m.next = tile;
+  m.cells[i] = null;
+  return gain + 0.7 * Math.max(best, 0);
+}
+
+// حرکت‌های ربات برای کل مسابقه: [[ms, خونه], ...].
+export function botMoves(seed, random = Math.random, level = levelOf(seed)) {
   const m = createMatch(seed);
-  const mistake = 0.2 + random() * 0.25;
   const moves = [];
   let ms = 0;
   for (;;) {
-    ms = Math.max(ms + 1400 + Math.floor(random() * 1200), m.lockedUntil);
+    ms = Math.max(ms + level.min + Math.floor(random() * (level.max - level.min)), m.lockedUntil);
     if (ms >= DURATION) return moves;
     const free = m.cells.map((c, i) => (c ? -1 : i)).filter((i) => i >= 0);
     let cell = free[Math.floor(random() * free.length)];
-    if (random() >= mistake) {
-      for (const i of free) if (gainAt(m, i) > gainAt(m, cell)) cell = i;
+    if (random() >= level.mistake) {
+      let best = value(m, cell, level.ahead);
+      for (const i of free) {
+        const v = value(m, i, level.ahead);
+        if (v > best) [best, cell] = [v, i];
+      }
     }
     place(m, cell, ms);
     moves.push([ms, cell]);

@@ -2,7 +2,7 @@
 // node server/match_test.mjs --write  ساخت دوباره‌ی نمونه‌های مشترک با Dart
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
-import { botMoves, createMatch, place, DURATION } from "./match.js";
+import { botMoves, createMatch, place, DURATION, LEVELS } from "./match.js";
 
 const file = new URL("../test/fixtures/match_vectors.json", import.meta.url);
 
@@ -58,3 +58,8 @@ for (let i = 0; i < 2000; i++) {
 }
 const mean = (a) => Math.round(a.reduce((x, y) => x + y) / a.length);
 console.log("ok  bot:", mean(scores), Math.min(...scores), Math.max(...scores), " spam:", mean(spam), Math.max(...spam));
+for (const level of LEVELS) {
+  const list = [];
+  for (let i = 0; i < 1000; i++) list.push(run(i + 1, botMoves(i + 1, random, level)).score);
+  console.log(level.name, mean(list), Math.min(...list), Math.max(...list));
+}

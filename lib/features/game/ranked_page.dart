@@ -74,6 +74,10 @@ class _RankedPageState extends State<RankedPage>
   static const Duration _tick = Duration(milliseconds: 200);
   static const int _pollEvery = 1000;
 
+  /// توی رنک این‌قدر دنبال حریف می‌گردیم.
+  static const int _searchLimit = 30000;
+  bool _casual = false;
+
   _Phase _phase = _Phase.loading;
   String _token = '';
   RankedInfo? _info;
@@ -137,12 +141,21 @@ class _RankedPageState extends State<RankedPage>
       _phase = _Phase.waiting;
       _lastPoll = 0;
     }
+    if (_phase == _Phase.searching &&
+        !_casual &&
+        _now() - _searchFrom >= _searchLimit) {
+      _cancel();
+      setState(() => _error = 'الان حریفی آنلاین نیست. بعداً امتحان کن '
+          'یا کژوال بازی کن.');
+      return;
+    }
     setState(() {});
     if (!_polling && _now() - _lastPoll >= _pollEvery) _poll();
   }
 
-  Future<void> _search() async {
+  Future<void> _search({required bool casual}) async {
     setState(() {
+      _casual = casual;
       _phase = _Phase.searching;
       _error = null;
       _info = null;
@@ -155,7 +168,8 @@ class _RankedPageState extends State<RankedPage>
     try {
       // سرور امتیاز فعلی رو برای باز بودن رنک لازم داره.
       await widget.api.submit(_token, _score);
-      final info = await widget.api.findMatch(_token, widget.peak);
+      final info =
+          await widget.api.findMatch(_token, widget.peak, casual: casual);
       if (!mounted) {
         await widget.api.cancelMatch(_token);
         return;
@@ -188,7 +202,6 @@ class _RankedPageState extends State<RankedPage>
         info.id,
         moves: _match == null ? null : List.of(_moves),
         finished: over,
-        waited: _now() - _searchFrom,
       );
       if (mounted) await _apply(fresh);
     } on LeaderboardError catch (e) {
@@ -291,7 +304,7 @@ class _RankedPageState extends State<RankedPage>
       child: Theme(
         data: _theme,
         child: Scaffold(
-          appBar: AppBar(title: const Text('مسابقه‌ی رنک')),
+          appBar: AppBar(title: const Text('مسابقه')),
           body: RepaintBoundary(
             child: CustomPaint(
               painter: BattleScene(motion: _motion),
@@ -326,7 +339,7 @@ class _RankedPageState extends State<RankedPage>
         return const Center(child: CircularProgressIndicator());
       case _Phase.noName:
         return _center([
-          const Text('برای رنک اول باید یه اسم داشته باشی.'),
+          const Text('برای مسابقه اول باید یه اسم داشته باشی.'),
           const SizedBox(height: 12),
           FilledButton(
             onPressed: () async {
@@ -358,10 +371,18 @@ class _RankedPageState extends State<RankedPage>
             Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
             const SizedBox(height: 8),
           ],
-          FilledButton(
+          FilledButton.icon(
             key: const ValueKey('ranked_find'),
-            onPressed: _search,
-            child: const Text('پیدا کردن حریف'),
+            onPressed: () => _search(casual: false),
+            icon: const Icon(Icons.military_tech),
+            label: const Text('رنک (با آدم واقعی)'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            key: const ValueKey('ranked_casual'),
+            onPressed: () => _search(casual: true),
+            icon: const Icon(Icons.smart_toy),
+            label: const Text('کژوال (با ربات)'),
           ),
         ]);
       case _Phase.searching:
@@ -399,11 +420,19 @@ class _RankedPageState extends State<RankedPage>
           Text('تو ${faDigits(info.youScore)}  |  '
               '${info.opponent} ${faDigits(info.opponentScore)}'),
           const SizedBox(height: 8),
-          Text('امتیاز رنک: \u2066$delta\u2069',
-              style: theme.textTheme.titleLarge),
+          if (!info.bot)
+            Text('امتیاز رنک: \u2066$delta\u2069',
+                style: theme.textTheme.titleLarge),
           Text('${faDigits(info.bonus)} تا به امتیاز کلت اضافه شد'),
           const SizedBox(height: 16),
-          FilledButton(onPressed: _search, child: const Text('یه دور دیگه')),
+          FilledButton(
+            onPressed: () => _search(casual: info.bot),
+            child: const Text('یه دور دیگه'),
+          ),
+          TextButton(
+            onPressed: () => setState(() => _phase = _Phase.lobby),
+            child: const Text('عوض کردن حالت'),
+          ),
         ]);
     }
   }
@@ -425,9 +454,7 @@ class _RankedPageState extends State<RankedPage>
         Text(faDigits(-ms ~/ 1000 + 1), style: theme.textTheme.displayLarge),
       ]);
     }
-    final left = RankedMatch.duration - ms;
     final locked = match.isLocked(ms);
-    final warned = match.strikes(ms) > 0;
     return Column(
       children: [
         Row(
@@ -440,19 +467,10 @@ class _RankedPageState extends State<RankedPage>
           ],
         ),
         const SizedBox(height: 8),
-        LinearProgressIndicator(
-          value: left / RankedMatch.duration,
-          minHeight: 10,
-        ),
-        Text('${faDigits((left / 1000).ceil())} ثانیه'),
-        const SizedBox(height: 8),
-        // نوار قفل: نصفه یعنی یه منفی دیگه قفلت می‌کنه.
-        LinearProgressIndicator(
-          value: locked
-              ? (match.lockedUntil - ms) / RankedMatch.lockTime
-              : (warned ? 0.5 : 0),
-          minHeight: 8,
-          color: theme.colorScheme.error,
+        // هر فریم از روی ساعت حساب می‌شه که نوارها روون خالی شن.
+        AnimatedBuilder(
+          animation: _motion,
+          builder: (context, _) => _bars(theme, match),
         ),
         SizedBox(
           height: 28,
@@ -492,6 +510,29 @@ class _RankedPageState extends State<RankedPage>
           'الان: ${match.next.emoji} ${match.next.label}'
           '     بعدی: ${match.after.emoji}',
           style: theme.textTheme.titleMedium,
+        ),
+      ],
+    );
+  }
+
+  Widget _bars(ThemeData theme, RankedMatch match) {
+    final ms = _ms;
+    final left = (RankedMatch.duration - ms).clamp(0, RankedMatch.duration);
+    return Column(
+      children: [
+        LinearProgressIndicator(
+          value: left / RankedMatch.duration,
+          minHeight: 10,
+        ),
+        Text('${faDigits((left / 1000).ceil())} ثانیه'),
+        const SizedBox(height: 8),
+        // نوار قفل: نصفه یعنی یه منفی دیگه قفلت می‌کنه.
+        LinearProgressIndicator(
+          value: match.isLocked(ms)
+              ? (match.lockedUntil - ms) / RankedMatch.lockTime
+              : match.strikeLeft(ms) / 2,
+          minHeight: 8,
+          color: theme.colorScheme.error,
         ),
       ],
     );

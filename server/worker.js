@@ -1,6 +1,7 @@
 // لیدربورد «برداشت» روی Cloudflare Workers + D1 (اتصال دیتابیس با اسم DB).
 // POST /join  {name}          → {token, name}
 // POST /score {score}         → برد  (توکن توی هدر Authorization)
+// POST /rename {name}         → برد  (هر ۷ روز یه بار؛ آمار دست نمی‌خوره)
 // GET  /board                 → {top: [{name, score}], me: {name, score, rank} | null,
 //                                 ranked: {top: [{name, rating, wins}], me}}
 // POST /ranked/find | state | cancel  → server/ranked.js
@@ -10,6 +11,8 @@ import { rankBoard, ranked } from "./ranked.js";
 
 const MAX_SCORE = 999999;
 const TOP = 10;
+const RENAME_EVERY = 7 * 86400000;
+const renameAt = (p) => (p.renamed_at ? p.renamed_at + RENAME_EVERY : 0);
 
 const fail = (status, error) => Response.json({ error }, { status });
 
@@ -32,7 +35,7 @@ async function hash(token) {
 async function player(request, db) {
   const token = (request.headers.get("Authorization") || "").replace("Bearer ", "");
   if (!token) return null;
-  return db.prepare("SELECT id, name, score, updated_at FROM players WHERE token_hash = ?")
+  return db.prepare("SELECT id, name, score, updated_at, renamed_at FROM players WHERE token_hash = ?")
     .bind(await hash(token)).first();
 }
 
@@ -46,7 +49,8 @@ async function board(db, me) {
     const { ahead } = await db
       .prepare("SELECT COUNT(*) AS ahead FROM players WHERE score > ? OR (score = ? AND updated_at < ?)")
       .bind(me.score, me.score, me.updated_at).first();
-    mine = { name: me.name, score: me.score, rank: ahead + 1 };
+    const renameIn = Math.max(0, renameAt(me) - Date.now());
+    mine = { name: me.name, score: me.score, rank: ahead + 1, renameIn };
   }
   return Response.json({ top: results, me: mine, ranked: await rankBoard(db, me, TOP) });
 }
@@ -88,6 +92,23 @@ export default {
         throw e;
       }
       return Response.json({ token, name });
+    }
+
+    if (path === "/rename") {
+      const me = await player(request, db);
+      if (!me) return fail(401, "unknown_player");
+      const name = cleanName(body?.name);
+      if (!name) return fail(400, "bad_name");
+      if (name === me.name) return board(db, me);
+      if (renameAt(me) > Date.now()) return fail(429, "too_soon");
+      try {
+        await db.prepare("UPDATE players SET name = ?, name_key = ?, renamed_at = ? WHERE id = ?")
+          .bind(name, nameKey(name), Date.now(), me.id).run();
+      } catch (e) {
+        if (String(e).includes("UNIQUE")) return fail(409, "name_taken");
+        throw e;
+      }
+      return board(db, { ...me, name, renamed_at: Date.now() });
     }
 
     if (path === "/score") {
