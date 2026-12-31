@@ -21,13 +21,17 @@ abstract class ArenaMusic {
 class DeviceArenaMusic implements ArenaMusic {
   static const double volume = 0.4;
   static const Duration arenaLength = Duration(seconds: 32);
-  static const Duration battleLength = Duration(seconds: 76);
+  static const Duration battleLength = Duration(milliseconds: 132664);
   static const Duration overlap = Duration(seconds: 4);
+
+  /// مارش محو شدن طولانی نداره، فقط یه لحظه روی هم می‌افته.
+  static const Duration battleOverlap = Duration(milliseconds: 250);
 
   final List<AudioPlayer> _players = [];
   int _current = 0;
   String? _track;
   Duration _length = arenaLength;
+  Duration _overlap = overlap;
   bool _playing = false;
 
   /// چقدر از دور فعلی گذشته (موقع توقف نمی‌شمره).
@@ -68,7 +72,7 @@ class DeviceArenaMusic implements ArenaMusic {
 
   void _schedule() {
     _next?.cancel();
-    _next = Timer(_length - overlap - _elapsed.elapsed, () {
+    _next = Timer(_length - _overlap - _elapsed.elapsed, () {
       _queue(() async {
         if (!_playing) return;
         _current = 1 - _current;
@@ -79,7 +83,7 @@ class DeviceArenaMusic implements ArenaMusic {
   }
 
   /// پخش‌کننده‌ی قبلی هنوز داره محو می‌شه؟
-  bool get _fading => _looped && _elapsed.elapsed < overlap;
+  bool get _fading => _looped && _elapsed.elapsed < _overlap;
 
   @override
   Future<void> play(Arena arena) => _play(arena.name, arenaLength);
@@ -98,6 +102,7 @@ class DeviceArenaMusic implements ArenaMusic {
           }
           _track = track;
           _length = length;
+          _overlap = track == 'battle' ? battleOverlap : overlap;
           _playing = true;
           _looped = false;
           await _start();

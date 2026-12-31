@@ -124,55 +124,93 @@ def encode(x, name):
     print(path, round(float(np.abs(x).max()),2))
 
 def battle():
-    """موزیک مسابقه: تند و جنگی، ۷۶ ثانیه که توی مسابقه تکرار نشه."""
-    length, beat = 76, 60 / 140
-    b = np.zeros(SR * length)
-    def put(at, sig):
-        i = int(at * SR)
-        sig = sig[:max(0, len(b) - i)]
-        b[i:i + len(sig)] += sig
-    def t_of(d): return np.arange(int(d * SR)) / SR
-    def drum(at, f, amp, d=0.45):
-        t = t_of(d)
-        phase = 2 * np.pi * np.cumsum(f * (1 + 0.9 * np.exp(-t * 30))) / SR
-        put(at, amp * np.sin(phase) * np.exp(-t * 9))
-        put(at, amp * 0.25 * rng.standard_normal(len(t)) * np.exp(-t * 45))
-    def tick(at, amp):
-        t = t_of(0.05)
-        put(at, amp * np.diff(rng.standard_normal(len(t) + 1)) * np.exp(-t * 90))
-    def saw(m, d, harmonics):
-        t = t_of(d)
-        return sum(np.sin(2 * np.pi * hz(m) * k * t) / k for k in range(1, harmonics))
-    roots = [38, 38, 34, 36]          # ر، ر، سی‌بمل، دو
-    bars = int(length / (4 * beat)) + 1
-    for bar in range(bars):
-        start, root = bar * 4 * beat, roots[bar % 4]
-        for q, amp in ((0, .5), (1.5, .3), (2, .45), (3, .28), (3.5, .34)):
-            drum(start + q * beat, 55, amp)
-        for q in range(8):
-            at = start + q * beat / 2
-            v = saw(root + (12 if q in (3, 6) else 0), beat / 2, 7)
-            t = t_of(beat / 2)
-            put(at, 0.11 * v * np.clip(t / 0.01, 0, 1) * np.exp(-t * 7))
-            tick(at + beat / 4, 0.03)
-        t = t_of(4 * beat)
-        env = np.clip(t / 0.3, 0, 1) * np.clip((4 * beat - t) / 0.3, 0, 1)
-        for m in (root + 24, root + 31):
-            put(start, 0.035 * env * saw(m, 4 * beat, 5))
-        if bar % 4 == 3:              # ضربِ پرشونده آخر هر چهار میزان
-            for q in range(8):
-                drum(start + 2 * beat + q * beat / 4, 90 - q * 4, 0.12 + q * 0.03, 0.25)
-        if bar >= 8 and bar % 2 == 0:  # شیپور
-            for k, m in enumerate((root + 36, root + 39, root + 43)):
-                t = t_of(beat)
-                env = np.clip(t / 0.05, 0, 1) * np.clip((beat - t) / 0.1, 0, 1)
-                put(start + k * beat, 0.05 * env * saw(m, beat, 6))
-    b *= 0.13 / np.sqrt(np.mean(b ** 2))
-    b = np.tanh(b * 1.2) / 1.2
-    n = FADE * SR
-    b[-n:] *= np.linspace(1, 0, n)
-    b[:SR // 20] *= np.linspace(0, 1, SR // 20)
-    return b
+    """مارش مسابقه (ملودی خودمون). لوپ دایره‌ایه: دنباله‌ی آخر می‌ریزه اولش.
+
+    توی فایل دو دور پشت هم هست، که لوپ وسط فایل بی‌درز باشه؛ مسابقه هم
+    کوتاه‌تر از یه دوره. آخرش یه همپوشانی کوتاه برای پخش‌کننده‌ی بعدی داره.
+    """
+    beat, bars = 60 / 116, 32
+    N = int(SR * bars * 4 * beat)
+    rng = np.random.default_rng(7)
+    mix = np.zeros(N)
+    hz = lambda m: 440 * 2 ** ((m - 69) / 12)
+    def put(b,sig):           # دایره‌ای: دنباله‌ی آخر می‌ریزه اول، پس لوپ درز نداره
+        i=int(round(b*beat*SR))%N
+        np.add.at(mix,(i+np.arange(len(sig)))%N,sig)
+    T=lambda d:np.arange(int(d*SR))/SR
+    def env(t,d,a,r): return np.clip(t/a,0,1)*np.clip((d+r-t)/r,0,1)
+    def tone(m,d,a,r,harm,roll,bright=0.0,vib=0.0,det=(-6,0,7)):
+        t=T(d+r); x=0; f=hz(m)
+        b=np.clip(t/max(a*2.5,0.01),0,1)          # زنگِ برنجی کم‌کم باز می‌شه
+        for c in det:
+            ph=2*np.pi*f*2**(c/1200)*t + vib*np.sin(2*np.pi*5.3*t+rng.random()*6)*np.clip(t*2,0,1)
+            for k in range(1,harm+1):
+                if f*k>SR*0.42: break
+                amp=1/k**roll*(1 if k<3 else (1-bright)+bright*b)
+                x=x+amp*np.sin(k*ph+rng.random()*6)
+        return x*env(t,d,a,r)/len(det)
+    def brass(b,m,len_,g):  put(b,g*tone(m,len_*beat*0.92,0.045,0.18,14,1.05,0.8,0.5))
+    def strings(b,m,len_,g,a=0.12): put(b,g*tone(m,len_*beat,a,0.35,10,1.25,0,0.6,(-11,-3,4,12)))
+    def timp(b,m,g):
+        t=T(1.3); ph=2*np.pi*np.cumsum(hz(m)*(1+0.25*np.exp(-t*25)))/SR
+        put(b,g*((np.sin(ph)+0.4*np.sin(1.5*ph))*np.exp(-t*4)+0.3*rng.standard_normal(len(t))*np.exp(-t*60)))
+    def snare(b,g):
+        t=T(0.14); put(b,g*np.diff(rng.standard_normal(len(t)+1))*np.exp(-t*35))
+    def cymbal(b,g,d,rise=False):
+        t=T(d); n=np.diff(rng.standard_normal(len(t)+1))
+        put(b,g*n*((t/d)**2.5*np.clip((d-t)/0.05,0,1) if rise else np.exp(-t*2.2)))
+
+    C={'Dm':(38,[62,65,69]),'F':(41,[60,65,69]),'Gm':(43,[62,67,70]),'Bb':(34,[62,65,70]),
+       'C':(36,[60,64,67]),'A':(45,[61,64,69]),'Asus':(45,[62,64,69])}
+    A=['Dm','F','Gm','Dm','Bb','C','Dm','A']
+    B=['Bb','C','Dm','Dm','Gm','Bb','Asus','A']
+    prog=A+A+B+A
+    # ملودی اصلی (ساخته‌ی خودمون): (نت، چند ضرب)
+    mA=[(62,1.5),(65,.5),(67,1),(69,1), (72,2),(70,1),(69,1), (67,1.5),(69,.5),(70,1),(74,1), (69,3),(65,1),
+        (70,1.5),(72,.5),(74,2), (76,1),(74,1),(72,1),(67,1), (69,1.5),(72,.5),(74,2), (73,3),(None,1)]
+    mB=[(77,3),(74,1), (76,3),(72,1), (74,1),(72,1),(69,1),(65,1), (69,4),
+        (70,2),(74,2), (77,2),(74,2), (76,4), (73,2),(69,1),(73,1)]
+    for bar,ch in enumerate(prog):
+        at=bar*4; root,notes=C[ch]; sec=bar//8
+        for q in range(8):   # اوستیناتوی زهی
+            strings(at+q/2, root+12+(7 if q%4==2 else 0), .32, 0.10 if q%2==0 else 0.065, a=0.015)
+        strings(at,root,4,0.10)
+        for m in notes: strings(at,m,4,0.035 if sec!=2 else 0.06)
+        timp(at,root,0.30); timp(at+2,root if bar%2==0 else root+7,0.18)
+        if sec!=2:
+            for o,g in ((0,.05),(1,.03),(1.5,.022),(1.75,.022),(2,.045),(3,.03),(3.5,.025)): snare(at+o,g)
+            if sec in (1,3):   # ضربه‌های برنج
+                for o in (1,3):
+                    for m in notes: brass(at+o,m,.35,0.035)
+        if bar%8==7:
+            for q in range(8): timp(at+2+q/4,root,0.07+0.025*q)
+            cymbal(at+2,0.045,2*beat,rise=True)
+        if bar%8==0: cymbal(at,0.04,2.0)
+    def melody(start,notes,g,octave=0,double=False):
+        b=start*4
+        for m,l in notes:
+            if m:
+                brass(b,m+octave,l,g)
+                if double: brass(b,m+octave-12,l,g*0.6); strings(b,m+octave+12,l,g*0.3,a=0.05)
+            b+=l
+    melody(0,mA,0.13,-0)
+    melody(8,mA,0.15,0,True)
+    b=64
+    for m,l in mB: strings(b,m,l,0.13,a=0.09); brass(b,m-12,l,0.055); b+=l
+    melody(24,mA,0.17,0,True)
+
+    # طنین سالن، دایره‌ای
+    t=T(1.8); ir=rng.standard_normal(len(t))*np.exp(-t*3.6)
+    ir=np.convolve(ir,np.ones(6)/6,'same'); ir/=np.sqrt(np.sum(ir**2))
+    wet=np.fft.irfft(np.fft.rfft(mix)*np.fft.rfft(ir,N),N)
+    x=mix+0.32*wet
+    x*=0.16/np.sqrt(np.mean(x**2)); x=np.tanh(x*1.1)/1.1
+
+    n = SR // 4                     # همپوشانی؛ با battleOverlap توی arena_music.dart یکیه
+    y = np.concatenate([x, x, x[:n]])
+    y[:n] *= np.linspace(0, 1, n)
+    y[-n:] *= np.linspace(1, 0, n)
+    return y
 
 for i, make in enumerate([village, town, city, metropolis, future], 1):
     x = make()
