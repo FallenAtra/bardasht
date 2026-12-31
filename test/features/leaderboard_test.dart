@@ -8,6 +8,10 @@ import 'package:bardasht/features/game/leaderboard_page.dart';
 import '../support/in_memory_repository.dart';
 
 class _FakeApi implements LeaderboardApi {
+  // متدهای مسابقه اینجا لازم نیستن.
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+
   int? sent;
 
   Board _board(bool mine) => Board(

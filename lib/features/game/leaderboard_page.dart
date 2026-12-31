@@ -90,18 +90,48 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final board = _board;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('لیدربورد'),
-        actions: [
-          IconButton(
-            tooltip: 'تازه کردن',
-            icon: const Icon(Icons.refresh),
-            onPressed: _busy ? null : _refresh,
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('لیدربورد'),
+          actions: [
+            IconButton(
+              tooltip: 'تازه کردن',
+              icon: const Icon(Icons.refresh),
+              onPressed: _busy ? null : _refresh,
+            ),
+          ],
+          bottom: const TabBar(
+            tabs: [Tab(text: 'امتیاز کل'), Tab(text: 'رنک')],
           ),
-        ],
+        ),
+        body: TabBarView(
+          children: [
+            _list(theme, [
+              if (board?.me != null) _row(board!.rank!, board.me!, mine: true),
+              if (board != null) ...[
+                _heading(theme, board.top.isEmpty),
+                for (var i = 0; i < board.top.length; i++)
+                  _row(i + 1, board.top[i]),
+              ],
+            ]),
+            _list(theme, [
+              if (board?.rankedMe != null)
+                _rankRow(board!.rankedRank!, board.rankedMe!, mine: true),
+              if (board != null) ...[
+                _heading(theme, board.rankedTop.isEmpty),
+                for (var i = 0; i < board.rankedTop.length; i++)
+                  _rankRow(i + 1, board.rankedTop[i]),
+              ],
+            ]),
+          ],
+        ),
       ),
-      body: ListView(
+    );
+  }
+
+  Widget _list(ThemeData theme, List<Widget> rows) => ListView(
         padding: const EdgeInsets.all(12),
         children: [
           if (_busy) const LinearProgressIndicator(),
@@ -113,23 +143,26 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
                   style: TextStyle(color: theme.colorScheme.error)),
             ),
           if (_token == null) _joinCard(theme),
-          if (board?.me != null)
-            _row(board!.rank!, board.me!, mine: true),
-          if (board != null) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
-              child: Text('۱۰ نفر اول', style: theme.textTheme.titleMedium),
-            ),
-            if (board.top.isEmpty)
-              const Text('هنوز کسی نیست. اولی باش!',
-                  textAlign: TextAlign.center),
-            for (var i = 0; i < board.top.length; i++)
-              _row(i + 1, board.top[i]),
-          ],
+          ...rows,
         ],
-      ),
-    );
-  }
+      );
+
+  Widget _heading(ThemeData theme, bool empty) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
+        child: Text(empty ? 'هنوز کسی نیست. اولی باش!' : '۱۰ نفر اول',
+            style: theme.textTheme.titleMedium),
+      );
+
+  Widget _rankRow(int rank, RankRow row, {bool mine = false}) => Card(
+        color: mine ? Theme.of(context).colorScheme.primaryContainer : null,
+        child: ListTile(
+          leading: CircleAvatar(child: Text(faDigits(rank))),
+          title: Text(mine ? '${row.name} (خودت)' : row.name),
+          subtitle: Text('${faDigits(row.wins)} برد'),
+          trailing: Text(faDigits(row.rating),
+              style: Theme.of(context).textTheme.titleMedium),
+        ),
+      );
 
   Widget _joinCard(ThemeData theme) => Card(
         child: Padding(

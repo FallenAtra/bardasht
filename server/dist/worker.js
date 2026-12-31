@@ -156,8 +156,9 @@ async function view(db, m, me, now) {
   return out;
 }
 
-async function find(db, me, now) {
-  if (me.score < UNLOCK_SCORE) return { error: "locked", code: 403 };
+async function find(db, me, body, now) {
+  // با امتیاز منفی ممکنه کسی که به آرنای ۳ رسیده بیاد پایین‌تر؛ قله هم قبوله.
+  if (Math.max(me.score, Number(body?.peak) || 0) < UNLOCK_SCORE) return { error: "locked", code: 403 };
   // مسابقه‌ی نیمه‌کاره‌ی خودش: یا ادامه‌اش یا بستنش (فرار کردن باخت رو پاک نمی‌کنه).
   const { results: open } = await db
     .prepare("SELECT * FROM matches WHERE (p1 = ? OR p2 = ?) AND status != 'done'").bind(me.id, me.id).all();
@@ -231,7 +232,7 @@ async function state(db, me, body, now) {
 }
 
 async function ranked(path, db, me, body, now = Date.now()) {
-  if (path === "/ranked/find") return find(db, me, now);
+  if (path === "/ranked/find") return find(db, me, body, now);
   if (path === "/ranked/state") return state(db, me, body, now);
   if (path === "/ranked/cancel") {
     await change(db, "DELETE FROM matches WHERE p1 = ? AND status = 'wait'", me.id);

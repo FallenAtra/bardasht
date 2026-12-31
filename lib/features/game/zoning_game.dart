@@ -119,6 +119,12 @@ class ZoningGame {
     return legacyTotal;
   }
 
+  /// امتیازِ بیرون از جدول (مثلاً جایزه‌ی مسابقه).
+  void addBonus(int amount) {
+    _peak = peak;
+    total = (total + amount).clamp(0, maxTotal);
+  }
+
   /// محله پر شد: یه زمین خالی جدید. امتیاز کل می‌مونه.
   void newBoard() {
     cells.fillRange(0, cells.length, null);

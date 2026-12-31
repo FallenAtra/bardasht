@@ -8,8 +8,73 @@ const String lbNameKey = 'lb_name';
 
 typedef LeaderRow = ({String name, int score});
 
+typedef RankRow = ({String name, int rating, int wins});
+
+/// وضعیت مسابقه از سرور (server/ranked.js).
+class RankedInfo {
+  const RankedInfo({
+    required this.id,
+    required this.status,
+    this.seed = 0,
+    this.startsIn = 0,
+    this.opponent = '',
+    this.bot = false,
+    this.opponentScore = 0,
+    this.youScore = 0,
+    this.outcome,
+    this.delta = 0,
+    this.bonus = 0,
+  });
+
+  final String id;
+
+  /// wait، play یا done.
+  final String status;
+  final int seed;
+  final int startsIn;
+  final String opponent;
+  final bool bot;
+  final int opponentScore;
+  final int youScore;
+
+  /// win، loss یا draw؛ فقط وقتی done.
+  final String? outcome;
+  final int delta;
+  final int bonus;
+
+  static RankedInfo fromJson(Map<String, dynamic> json) {
+    final other = json['opponent'] as Map<String, dynamic>?;
+    final you = json['you'] as Map<String, dynamic>?;
+    final result = json['result'] as Map<String, dynamic>?;
+    return RankedInfo(
+      id: json['id'] as String,
+      status: json['status'] as String,
+      seed: json['seed'] as int? ?? 0,
+      startsIn: json['startsIn'] as int? ?? 0,
+      opponent: other?['name'] as String? ?? '',
+      bot: other?['bot'] as bool? ?? false,
+      opponentScore: other?['score'] as int? ?? 0,
+      youScore: you?['score'] as int? ?? 0,
+      outcome: result?['outcome'] as String?,
+      delta: result?['delta'] as int? ?? 0,
+      bonus: result?['bonus'] as int? ?? 0,
+    );
+  }
+}
+
 class Board {
-  const Board({required this.top, this.me, this.rank});
+  const Board({
+    required this.top,
+    this.me,
+    this.rank,
+    this.rankedTop = const [],
+    this.rankedMe,
+    this.rankedRank,
+  });
+
+  final List<RankRow> rankedTop;
+  final RankRow? rankedMe;
+  final int? rankedRank;
 
   final List<LeaderRow> top;
   final LeaderRow? me;
@@ -19,7 +84,21 @@ class Board {
     LeaderRow row(Map<String, dynamic> r) =>
         (name: r['name'] as String, score: r['score'] as int);
     final me = json['me'] as Map<String, dynamic>?;
+    RankRow ranked(Map<String, dynamic> r) => (
+          name: r['name'] as String,
+          rating: r['rating'] as int,
+          wins: r['wins'] as int,
+        );
+    // سرور قدیمی این بخش رو نداره.
+    final rank = json['ranked'] as Map<String, dynamic>?;
+    final rankMe = rank?['me'] as Map<String, dynamic>?;
     return Board(
+      rankedTop: [
+        for (final r in rank?['top'] as List<dynamic>? ?? const [])
+          ranked(r as Map<String, dynamic>),
+      ],
+      rankedMe: rankMe == null ? null : ranked(rankMe),
+      rankedRank: rankMe?['rank'] as int?,
       top: [
         for (final r in json['top'] as List<dynamic>)
           row(r as Map<String, dynamic>),
@@ -42,6 +121,19 @@ abstract class LeaderboardApi {
   Future<String> join(String name);
   Future<Board> submit(String token, int score);
   Future<Board> board(String? token);
+
+  Future<RankedInfo> findMatch(String token, int peak);
+
+  /// [moves] همه‌ی حرکت‌های خودت از اول مسابقه‌ست (`[ms, خونه]`).
+  Future<RankedInfo> matchState(
+    String token,
+    String id, {
+    List<List<int>>? moves,
+    bool finished = false,
+    int waited = 0,
+  });
+
+  Future<void> cancelMatch(String token);
 }
 
 class HttpLeaderboard implements LeaderboardApi {
@@ -81,6 +173,33 @@ class HttpLeaderboard implements LeaderboardApi {
   @override
   Future<Board> submit(String token, int score) async =>
       Board.fromJson(await _post('/score', {'score': score}, token));
+
+  @override
+  Future<RankedInfo> findMatch(String token, int peak) async =>
+      RankedInfo.fromJson(
+          await _post('/ranked/find', {'peak': peak}, token));
+
+  @override
+  Future<RankedInfo> matchState(
+    String token,
+    String id, {
+    List<List<int>>? moves,
+    bool finished = false,
+    int waited = 0,
+  }) async =>
+      RankedInfo.fromJson(await _post(
+          '/ranked/state',
+          {
+            'id': id,
+            if (moves != null) 'moves': moves,
+            'final': finished,
+            'waited': waited,
+          },
+          token));
+
+  @override
+  Future<void> cancelMatch(String token) async =>
+      await _post('/ranked/cancel', const <String, Object>{}, token);
 
   @override
   Future<Board> board(String? token) async => Board.fromJson(await _send(

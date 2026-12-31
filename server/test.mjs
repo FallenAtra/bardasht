@@ -107,4 +107,7 @@ assert.equal((await post("/ranked/find", {}, p1)).status, "wait"); // قبلی �
 const lost = before - (await rating(p1)).rating;
 assert.ok(lost >= 5 && lost <= 7, "lost " + lost);
 await post("/ranked/cancel", {}, p1);
+const fallen = await join("fallen", 1990);
+assert.equal((await post("/ranked/find", { peak: 2004 }, fallen)).status, "wait");
+await post("/ranked/cancel", {}, fallen);
 console.log("ok");

@@ -14,6 +14,7 @@ import 'arenas.dart';
 import 'arenas_page.dart';
 import 'leaderboard_api.dart';
 import 'leaderboard_page.dart';
+import 'ranked_page.dart';
 import 'zoning_game.dart';
 
 /// بدون ساعت؛ امتیاز کل و جدول نیمه‌کاره بعد از هر حرکت ذخیره می‌شه.
@@ -283,6 +284,34 @@ class _GamePageState extends State<GamePage>
         ),
       );
 
+  Future<void> _showRanked() async {
+    if (_game.peak < Arena.city.minScore) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('رنک از آرنای ۳ (۲۰۰۰ امتیاز) باز می‌شه.')));
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RankedPage(
+          repository: widget.repository,
+          api: widget.leaderboard!,
+          score: _game.total,
+          peak: _game.peak,
+          onBonus: (amount) async {
+            _game.addBonus(amount);
+            _save();
+            await _sendScore();
+          },
+        ),
+      ),
+    );
+    if (!mounted) return;
+    setState(() {});
+    _announce();
+    _syncMusic();
+    _grantLegacy();
+  }
+
   void _showRules() => showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
@@ -378,12 +407,22 @@ class _GamePageState extends State<GamePage>
     );
   }
 
-  Widget _menu() => Drawer(
+  Widget? _menu() => _loaded == null
+      ? null
+      : Drawer(
         child: SafeArea(
           child: ListView(
             children: [
               const ListTile(title: Text('کاربری پازلی')),
               const Divider(),
+              if (widget.leaderboard != null)
+                _menuItem(
+                    'game_ranked',
+                    _game.peak < Arena.city.minScore
+                        ? Icons.lock_outline
+                        : Icons.sports_kabaddi,
+                    'مسابقه‌ی رنک',
+                    _showRanked),
               if (widget.leaderboard != null)
                 _menuItem('game_leaderboard', Icons.leaderboard_outlined,
                     'لیدربورد', _showLeaderboard),
