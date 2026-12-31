@@ -24,7 +24,7 @@ class HomePage extends StatefulWidget {
 
   final TemplateRepository repository;
 
-  static const String versionLabel = 'نسخه ۱.۱';
+  static const String versionLabel = 'نسخه ۱.۲';
   static const String creditLabel = 'ساخته شده با ♥️ توسط امیرعلی';
 
   @override
