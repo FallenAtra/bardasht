@@ -2,17 +2,20 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import worker from "./worker.js";
+import worker from "./dist/worker.js";
+import { botMoves } from "./match.js";
 
 const sqlite = new DatabaseSync(":memory:");
-sqlite.exec(readFileSync(new URL("./schema.sql", import.meta.url), "utf8"));
+for (const file of ["./schema.sql", "./schema_ranked.sql"]) {
+  sqlite.exec(readFileSync(new URL(file, import.meta.url), "utf8"));
+}
 const DB = {
   prepare(sql) {
     const make = (args) => ({
       bind: (...a) => make(a),
       first: async () => sqlite.prepare(sql).get(...args) ?? null,
       all: async () => ({ results: sqlite.prepare(sql).all(...args) }),
-      run: async () => sqlite.prepare(sql).run(...args),
+      run: async () => ({ meta: { changes: Number(sqlite.prepare(sql).run(...args).changes) } }),
     });
     return make([]);
   },
@@ -46,4 +49,62 @@ assert.equal(b.top.length, 10);
 assert.equal(b.top[0].score, 211);
 assert.deepEqual(b.me, { name: "علیرضا", score: 100, rank: 13 });
 assert.equal((await call("/board"))[1].me, null);
+// ranked: ساعت ساختگی
+let clock = 1_000_000;
+Date.now = () => clock;
+const join = async (name, score) => {
+  const [, p] = await call("/join", { name });
+  await call("/score", { score }, p.token);
+  return p.token;
+};
+const post = async (path, body, token) => (await call(path, body, token))[1];
+const rating = async (token) => (await call("/board", undefined, token))[1].ranked.me;
+
+assert.equal((await call("/ranked/find", {}, await join("newbie", 1999)))[0], 403);
+assert.equal((await call("/ranked/find", {}, "nope"))[0], 401);
+
+// دو تا آدم
+const p1 = await join("ranker a", 2500);
+const p2 = await join("ranker b", 2500);
+const wait = await post("/ranked/find", {}, p1);
+assert.equal(wait.status, "wait");
+clock += 1000;
+const joined = await post("/ranked/find", {}, p2);
+assert.equal(joined.id, wait.id);
+assert.equal(joined.opponent.name, "ranker a");
+assert.equal(joined.startsIn, 4000);
+clock += 4000 + 20000;
+const mine = botMoves(joined.seed).filter(([ms]) => ms <= 20000);
+let s = await post("/ranked/state", { id: wait.id, moves: mine }, p1);
+assert.ok(s.you.score > 0);
+assert.equal((await post("/ranked/state", { id: wait.id, moves: [] }, p2)).opponent.score, s.you.score);
+// حرکت از آینده قبول نمی‌شه.
+assert.equal((await post("/ranked/state", { id: wait.id, moves: [[59000, 1]] }, p2)).you.score, 0);
+clock += 40000;
+await post("/ranked/state", { id: wait.id, moves: mine, final: true }, p1);
+s = await post("/ranked/state", { id: wait.id, moves: [], final: true }, p2);
+assert.equal(s.status, "done");
+assert.deepEqual([s.result.outcome, s.result.delta, s.result.bonus], ["loss", 0, 0]);
+s = await post("/ranked/state", { id: wait.id }, p1);
+assert.equal(s.result.outcome, "win");
+assert.ok(s.result.delta >= 30 && s.result.delta <= 35);
+assert.equal(s.result.bonus, s.you.score * 2);
+assert.equal((await rating(p1)).wins, 1);
+assert.equal((await rating(p1)).rank, 1);
+// دوباره پرسیدن چیزی اضافه نمی‌کنه.
+await post("/ranked/state", { id: wait.id, final: true }, p1);
+assert.equal((await rating(p1)).rating, s.result.delta);
+
+// ربات بعد از ۱۰ ثانیه؛ بازیکن هیچ کاری نمی‌کنه و می‌ره.
+const before = (await rating(p1)).rating;
+const solo = await post("/ranked/find", {}, p1);
+clock += 10000;
+const bot = await post("/ranked/state", { id: solo.id, waited: 10000 }, p1);
+assert.equal(bot.opponent.bot, true);
+assert.equal(bot.opponent.score, 0);
+clock += 120000;
+assert.equal((await post("/ranked/find", {}, p1)).status, "wait"); // قبلی بسته شد
+const lost = before - (await rating(p1)).rating;
+assert.ok(lost >= 5 && lost <= 7, "lost " + lost);
+await post("/ranked/cancel", {}, p1);
 console.log("ok");

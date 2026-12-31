@@ -2,7 +2,7 @@
 // هست و test/fixtures/match_vectors.json یکی بودنشون رو چک می‌کنه.
 
 export const DURATION = 60000; // کل مسابقه
-export const WINDOW = 3000; // سه امتیاز منفی توی این بازه...
+export const WINDOW = 3000; // دو امتیاز منفی توی این بازه...
 export const LOCK = 3000; // ...این‌قدر جدول رو قفل می‌کنه
 const SIZE = 5;
 
@@ -56,7 +56,7 @@ export function place(m, i, ms) {
   m.lastMs = ms;
   if (gain < 0) {
     m.negatives = [...m.negatives.filter((t) => ms - t <= WINDOW), ms];
-    if (m.negatives.length >= 3) {
+    if (m.negatives.length >= 2) {
       m.lockedUntil = ms + LOCK;
       m.negatives = [];
     }

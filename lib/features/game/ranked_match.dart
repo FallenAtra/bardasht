@@ -40,7 +40,7 @@ class RankedMatch {
   bool isLocked(int ms) => ms < lockedUntil;
   bool isOver(int ms) => ms >= duration;
 
-  /// چند امتیاز منفیِ هنوز حساب‌شونده (۰ تا ۲)، برای نوار هشدار.
+  /// چند امتیاز منفیِ هنوز حساب‌شونده (۰ یا ۱)، برای نوار هشدار.
   int strikes(int ms) => _negatives.where((t) => ms - t <= window).length;
 
   Iterable<int> _neighbours(int i) sync* {
@@ -70,7 +70,7 @@ class RankedMatch {
       _negatives
         ..removeWhere((t) => ms - t > window)
         ..add(ms);
-      if (_negatives.length >= 3) {
+      if (_negatives.length >= 2) {
         lockedUntil = ms + lockTime;
         _negatives.clear();
       }

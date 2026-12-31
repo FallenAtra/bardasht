@@ -1,7 +1,12 @@
 // لیدربورد «برداشت» روی Cloudflare Workers + D1 (اتصال دیتابیس با اسم DB).
 // POST /join  {name}          → {token, name}
 // POST /score {score}         → برد  (توکن توی هدر Authorization)
-// GET  /board                 → {top: [{name, score}], me: {name, score, rank} | null}
+// GET  /board                 → {top: [{name, score}], me: {name, score, rank} | null,
+//                                 ranked: {top: [{name, rating, wins}], me}}
+// POST /ranked/find | state | cancel  → server/ranked.js
+//
+// بعد از هر تغییر: node server/build.mjs و پیست کردن server/dist/worker.js توی Cloudflare.
+import { rankBoard, ranked } from "./ranked.js";
 
 const MAX_SCORE = 999999;
 const TOP = 10;
@@ -43,7 +48,7 @@ async function board(db, me) {
       .bind(me.score, me.score, me.updated_at).first();
     mine = { name: me.name, score: me.score, rank: ahead + 1 };
   }
-  return Response.json({ top: results, me: mine });
+  return Response.json({ top: results, me: mine, ranked: await rankBoard(db, me, TOP) });
 }
 
 export default {
@@ -62,6 +67,13 @@ export default {
       body = await request.json();
     } catch {
       return fail(400, "bad_json");
+    }
+
+    if (path.startsWith("/ranked/")) {
+      const me = await player(request, db);
+      if (!me) return fail(401, "unknown_player");
+      const out = await ranked(path, db, me, body);
+      return out.error ? fail(out.code, out.error) : Response.json(out);
     }
 
     if (path === "/join") {

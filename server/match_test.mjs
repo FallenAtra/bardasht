@@ -32,7 +32,7 @@ const data = vectors();
 if (process.argv.includes("--write")) writeFileSync(file, JSON.stringify(data));
 assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), data);
 
-// قفل: سه منفی پشت هم، بعد سه ثانیه هیچ حرکتی قبول نمی‌شه.
+// قفل: دو منفی پشت هم، بعد سه ثانیه هیچ حرکتی قبول نمی‌شه.
 let locked = 0;
 for (let seed = 1; seed < 200 && !locked; seed++) {
   const m = createMatch(seed);
