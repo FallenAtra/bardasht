@@ -218,6 +218,9 @@ void main() {
     expect((await repo.listRecords('t')).length, 2);
     expect((await repo.listRecords('t', projectId: 'p1')).single.projectId, 'p1');
 
+    expect(await repo.deleteLooseRecords(), 1);
+    expect((await repo.listRecords('t')).single.projectId, 'p1');
+
     await repo.deleteProject('p1');
     expect(await repo.listProjects(), isEmpty);
   });

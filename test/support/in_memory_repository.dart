@@ -80,6 +80,13 @@ class InMemoryRepository implements TemplateRepository {
       _records.values.where((r) => r.templateId == templateId).length;
 
   @override
+  Future<int> deleteLooseRecords() async {
+    final before = _records.length;
+    _records.removeWhere((_, r) => r.projectId == null);
+    return before - _records.length;
+  }
+
+  @override
   Future<String?> getMeta(String key) async => _meta[key];
 
   @override

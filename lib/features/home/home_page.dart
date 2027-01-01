@@ -24,7 +24,7 @@ class HomePage extends StatefulWidget {
 
   final TemplateRepository repository;
 
-  static const String versionLabel = 'نسخه ۱.۲';
+  static const String versionLabel = 'نسخه ۱.۲.۱';
   static const String creditLabel = 'ساخته شده با ♥️ توسط امیرعلی';
 
   @override
@@ -165,7 +165,10 @@ class _HomePageState extends State<HomePage> {
         ),
       );
       if (ok != true) return;
-      final added = await restoreBackupFile(widget.repository, backup);
+      var added = await restoreBackupFile(widget.repository, backup);
+      // بکاپ‌های قدیمی ممکنه برداشت بدون پروژه داشته باشن.
+      added -= await widget.repository.deleteLooseRecords();
+      if (added < 0) added = 0;
       if (!mounted) return;
       _reload();
       _snack('بازیابی شد. $added برداشت اضافه شد.');

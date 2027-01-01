@@ -13,6 +13,8 @@ Future<void> main() async {
   final db = await openAppDatabase();
   final repository = SqliteRepository(db);
   await seedDefaultsIfNeeded(repository);
+  // برداشت فقط توی پروژه‌ست؛ بدون پروژه‌ها دیگه جایی دیده نمی‌شن.
+  await repository.deleteLooseRecords();
   final showIntro = await repository.getMeta(introMetaKey) == null;
   runApp(BardashtApp(repository: repository, showIntro: showIntro));
 }

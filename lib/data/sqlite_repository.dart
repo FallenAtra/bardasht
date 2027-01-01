@@ -153,6 +153,10 @@ class SqliteRepository implements TemplateRepository {
   }
 
   @override
+  Future<int> deleteLooseRecords() =>
+      _db.delete('records', where: 'project_id IS NULL');
+
+  @override
   Future<String?> getMeta(String key) async {
     final rows = await _db.query('meta', where: 'key = ?', whereArgs: [key]);
     if (rows.isEmpty) return null;

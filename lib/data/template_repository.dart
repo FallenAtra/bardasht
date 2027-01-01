@@ -28,6 +28,9 @@ abstract class TemplateRepository {
   Future<void> deleteRecord(int id);
   Future<int> countRecords(String templateId);
 
+  /// برداشت‌های بدون پروژه (از نسخه‌های قبل) رو پاک می‌کنه؛ خروجی: تعدادشون.
+  Future<int> deleteLooseRecords();
+
   Future<String?> getMeta(String key);
   Future<void> setMeta(String key, String value);
 }
