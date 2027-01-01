@@ -224,7 +224,7 @@ class _HomePageState extends State<HomePage> {
     }
     if (count > 0) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('این قالب $count برداشت داره. اول اونا رو پاک کن.'),
+        content: Text('این قالب توی پروژه‌ها $count برداشت داره. اول اونا رو پاک کن.'),
       ));
       return;
     }

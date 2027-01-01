@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:bardasht/data/template_repository.dart';
+import 'package:bardasht/domain/project.dart';
 import 'package:bardasht/domain/record_data.dart';
 import 'package:bardasht/main.dart';
 import 'package:bardasht/presets/default_templates.dart';
@@ -30,6 +31,14 @@ Future<InMemoryRepository> _openTemplate(WidgetTester tester) async {
   return repo;
 }
 
+/// از صفحه‌ی قالب برمی‌گرده خونه و وارد یه پروژه با همون قالب می‌شه.
+Future<void> _toProject(WidgetTester tester, InMemoryRepository repo) async {
+  await repo.saveProject(
+      const Project(id: 'p', name: 'کارگاه', templateId: landUseTemplateId));
+  await _tap(tester, find.byType(BackButton));
+  await _tap(tester, _key('project_p'));
+}
+
 void main() {
   testWidgets('فیلد جدید ذخیره می‌شود و توی فرم می‌آید', (tester) async {
     final repo = await _openTemplate(tester);
@@ -42,8 +51,8 @@ void main() {
     final t = await repo.getTemplate(landUseTemplateId);
     expect(t!.fieldCount, 28);
 
-    await _tap(tester, find.byType(BackButton));
-    await _tap(tester, _key('new_record'));
+    await _toProject(tester, repo);
+    await _tap(tester, _key('fab_new_record'));
     expect(_key('field_Pelak'), findsOneWidget);
   });
 
@@ -64,6 +73,7 @@ void main() {
     final now = DateTime.now();
     await repo.saveRecord(RecordData(
       templateId: landUseTemplateId,
+      projectId: 'p',
       values: const {
         'Hoze': '11',
         'Block': '01',
@@ -80,8 +90,7 @@ void main() {
     await _tap(tester, _key('confirm_delete'));
     expect((await repo.getTemplate(landUseTemplateId))!.fieldCount, 26);
 
-    await _tap(tester, find.byType(BackButton));
-    await _tap(tester, _key('open_records'));
+    await _toProject(tester, repo);
     await _tap(tester, _key('record_1'));
     await _tap(tester, _key('save_button'));
     expect((await repo.getRecord(1))!.values['Tozih'], 'قدیمی');

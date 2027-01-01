@@ -4,11 +4,9 @@ import '../../data/template_repository.dart';
 import '../../domain/field_def.dart';
 import '../../domain/form_template.dart';
 import '../../domain/value_list.dart';
-import '../entry/entry_page.dart';
-import '../records/records_page.dart';
 import 'template_editor_page.dart';
 
-/// جزئیات یه قالب (ویرایشش توی مرحله M3 میاد) + شروع برداشت و لیست برداشت‌ها.
+/// جزئیات یه قالب (ویرایشش توی مرحله M3 میاد) . برداشت‌ها توی پروژه‌ان.
 class TemplateDetailPage extends StatefulWidget {
   const TemplateDetailPage({
     super.key,
@@ -26,48 +24,8 @@ class TemplateDetailPage extends StatefulWidget {
 }
 
 class _TemplateDetailPageState extends State<TemplateDetailPage> {
-  late Future<int> _count;
-
   late FormTemplate template = widget.template;
   late Map<String, ValueList> valueLists = widget.valueLists;
-
-  @override
-  void initState() {
-    super.initState();
-    _count = widget.repository.countRecords(template.id);
-  }
-
-  void _refreshCount() {
-    setState(() {
-      _count = widget.repository.countRecords(template.id);
-    });
-  }
-
-  Future<void> _newRecord() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<bool>(
-        builder: (_) => EntryPage(
-          repository: widget.repository,
-          template: template,
-          valueLists: valueLists,
-        ),
-      ),
-    );
-    if (mounted) _refreshCount();
-  }
-
-  Future<void> _openRecords() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => RecordsPage(
-          repository: widget.repository,
-          template: template,
-          valueLists: valueLists,
-        ),
-      ),
-    );
-    if (mounted) _refreshCount();
-  }
 
   Future<void> _edit() async {
     await Navigator.of(context).push(
@@ -120,29 +78,15 @@ class _TemplateDetailPageState extends State<TemplateDetailPage> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton.icon(
-                  key: const ValueKey('new_record'),
-                  // قالب بدون فیلد چیزی برای ثبت نداره.
-                  onPressed: template.fieldCount == 0 ? null : _newRecord,
-                  icon: const Icon(Icons.add),
-                  label: const Text('برداشت جدید'),
-                ),
+          // برداشت فقط توی پروژه‌ست، که همه‌چی یه جا جمع باشه.
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.info_outline),
+              title: Text(
+                'برای برداشت، توی صفحه‌ی اول یه پروژه با این قالب بساز.',
+                style: theme.textTheme.bodyMedium,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: FutureBuilder<int>(
-                  future: _count,
-                  builder: (context, snapshot) => OutlinedButton(
-                    key: const ValueKey('open_records'),
-                    onPressed: _openRecords,
-                    child: Text('برداشت‌ها (${snapshot.data ?? 0})'),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
           const SizedBox(height: 16),
           if (template.description != null) ...[

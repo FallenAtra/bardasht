@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:bardasht/data/template_repository.dart';
+import 'package:bardasht/domain/project.dart';
 import 'package:bardasht/domain/record_data.dart';
 import 'package:bardasht/main.dart';
 import 'package:bardasht/presets/default_templates.dart';
@@ -17,16 +18,19 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
-Future<InMemoryRepository> _openTemplate(
+Future<InMemoryRepository> _openProject(
   WidgetTester tester, {
   Map<String, String>? existing,
 }) async {
   final repo = InMemoryRepository();
   await seedDefaultsIfNeeded(repo);
+  await repo.saveProject(
+      const Project(id: 'p', name: 'کارگاه', templateId: landUseTemplateId));
   if (existing != null) {
     final now = DateTime.now();
     await repo.saveRecord(RecordData(
       templateId: landUseTemplateId,
+      projectId: 'p',
       values: existing,
       createdAt: now,
       updatedAt: now,
@@ -34,7 +38,7 @@ Future<InMemoryRepository> _openTemplate(
   }
   await tester.pumpWidget(BardashtApp(repository: repo));
   await tester.pumpAndSettle();
-  await _tap(tester, find.text('برداشت کاربری و ساختمان'));
+  await _tap(tester, _key('project_p'));
   return repo;
 }
 
@@ -47,8 +51,8 @@ Future<void> _fillIds(WidgetTester tester) async {
 
 void main() {
   testWidgets('فیلدهای اجباری خالی ذخیره نمی‌شوند', (tester) async {
-    final repo = await _openTemplate(tester);
-    await _tap(tester, _key('new_record'));
+    final repo = await _openProject(tester);
+    await _tap(tester, _key('fab_new_record'));
     await _tap(tester, _key('save_button'));
 
     expect(find.text('این فیلد اجباریه'), findsNWidgets(3));
@@ -56,8 +60,8 @@ void main() {
   });
 
   testWidgets('ذخیره و بعدی: رقم انگلیسی ذخیره می‌شود و شناسه‌ها می‌مانند', (tester) async {
-    final repo = await _openTemplate(tester);
-    await _tap(tester, _key('new_record'));
+    final repo = await _openProject(tester);
+    await _tap(tester, _key('fab_new_record'));
     await _fillIds(tester);
     await _tap(tester, _key('choice_Masaleh_B'));
     await _tap(tester, _key('save_next_button'));
@@ -76,12 +80,12 @@ void main() {
     expect(chip.selected, false);
 
     await _tap(tester, find.byType(BackButton));
-    expect(find.text('برداشت‌ها (1)'), findsOneWidget);
+    expect(_key('record_1'), findsOneWidget);
   });
 
   testWidgets('کد کاربری از برگه جستجو انتخاب می‌شود', (tester) async {
-    final repo = await _openTemplate(tester);
-    await _tap(tester, _key('new_record'));
+    final repo = await _openProject(tester);
+    await _tap(tester, _key('fab_new_record'));
     await _fillIds(tester);
     expect(_key('field_L_0'), findsNothing);
     await _tap(tester, _key('add_floor_0'));
@@ -96,23 +100,22 @@ void main() {
   });
 
   testWidgets('خروج با تغییر ذخیره‌نشده تأیید می‌خواهد', (tester) async {
-    final repo = await _openTemplate(tester);
-    await _tap(tester, _key('new_record'));
+    final repo = await _openProject(tester);
+    await _tap(tester, _key('fab_new_record'));
     await _fillIds(tester);
     await _tap(tester, find.byType(BackButton));
 
     expect(find.text('تغییراتت ذخیره نشده'), findsOneWidget);
     await _tap(tester, find.text('آره، برو بیرون'));
-    expect(_key('new_record'), findsOneWidget);
+    expect(_key('fab_new_record'), findsOneWidget);
     expect(await repo.countRecords(landUseTemplateId), 0);
   });
 
   testWidgets('ویرایش و حذف برداشت', (tester) async {
-    final repo = await _openTemplate(
+    final repo = await _openProject(
       tester,
       existing: {'Hoze': '11', 'Block': '01', 'Ghete': '001', 'Makan': '00'},
     );
-    await _tap(tester, _key('open_records'));
     await _tap(tester, _key('record_1'));
     await tester.enterText(_key('field_Ghete'), '002');
     await tester.pump();
@@ -128,11 +131,11 @@ void main() {
   });
 
   testWidgets('Makan بعدی همان قطعه پیشنهاد می‌شود و دستی قابل تغییر است', (tester) async {
-    final repo = await _openTemplate(
+    final repo = await _openProject(
       tester,
       existing: {'Hoze': '11', 'Block': '01', 'Ghete': '046', 'Makan': '00'},
     );
-    await _tap(tester, _key('new_record'));
+    await _tap(tester, _key('fab_new_record'));
     String makan() => tester.widget<TextField>(_key('field_Makan')).controller!.text;
     expect(makan(), '00');
 
@@ -151,8 +154,8 @@ void main() {
   });
 
   testWidgets('اضافه و حذف طبقه، مقدارش را هم پاک می‌کند', (tester) async {
-    final repo = await _openTemplate(tester);
-    await _tap(tester, _key('new_record'));
+    final repo = await _openProject(tester);
+    await _tap(tester, _key('fab_new_record'));
     await _fillIds(tester);
     await _tap(tester, _key('add_floor_1'));
     await tester.enterText(_key('field_T_1'), '2');

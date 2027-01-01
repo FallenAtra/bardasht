@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:bardasht/backup/pick_backup.dart';
 import 'package:bardasht/data/template_repository.dart';
+import 'package:bardasht/domain/project.dart';
 import 'package:bardasht/domain/record_data.dart';
 import 'package:bardasht/export/share_export.dart';
 import 'package:bardasht/main.dart';
@@ -56,17 +57,19 @@ void main() {
 
     final repo = InMemoryRepository();
     await seedDefaultsIfNeeded(repo);
+    await repo.saveProject(
+        const Project(id: 'p', name: 'کارگاه', templateId: landUseTemplateId));
     final now = DateTime.now();
     await repo.saveRecord(RecordData(
       templateId: landUseTemplateId,
+      projectId: 'p',
       values: const {'Hoze': '11', 'Ghete': '046'},
       createdAt: now,
       updatedAt: now,
     ));
     await tester.pumpWidget(BardashtApp(repository: repo));
     await tester.pumpAndSettle();
-    await _tap(tester, find.text('برداشت کاربری و ساختمان'));
-    await _tap(tester, _key('open_records'));
+    await _tap(tester, _key('project_p'));
     await _tap(tester, _key('export_records'));
 
     expect(shared!.map((f) => f.name).last, 'schema.ini');

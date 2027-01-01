@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:bardasht/data/template_repository.dart';
+import 'package:bardasht/domain/project.dart';
 import 'package:bardasht/domain/record_data.dart';
 import 'package:bardasht/main.dart';
 import 'package:bardasht/presets/default_templates.dart';
@@ -36,7 +37,14 @@ void main() {
     await _tap(tester, _key('name_ok'));
 
     expect((await repo.listTemplates()).length, 2);
-    final button = tester.widget<FilledButton>(_key('new_record'));
+    final mine = (await repo.listTemplates())
+        .firstWhere((t) => t.id != landUseTemplateId);
+    await repo.saveProject(
+        Project(id: 'p', name: 'کارگاه', templateId: mine.id));
+    await _tap(tester, find.byType(BackButton));
+    await _tap(tester, _key('project_p'));
+    final button =
+        tester.widget<FloatingActionButton>(_key('fab_new_record'));
     expect(button.onPressed, isNull);
   });
 

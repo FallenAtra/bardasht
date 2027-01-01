@@ -12,18 +12,17 @@ import '../../export/share_export.dart';
 import '../entry/entry_page.dart';
 import '../projects/project_form_page.dart';
 
-/// لیست برداشت‌های ثبت‌شده برای یک قالب؛ با ویرایش و حذف.
+/// برداشت‌های یه پروژه؛ با ویرایش و حذف.
 class RecordsPage extends StatefulWidget {
   const RecordsPage({
     super.key,
     required this.repository,
     required this.template,
     required this.valueLists,
-    this.project,
+    required this.project,
   });
 
-  /// اگه داده بشه، صفحه همون پروژه‌ست.
-  final Project? project;
+  final Project project;
 
   final TemplateRepository repository;
   final FormTemplate template;
@@ -35,10 +34,10 @@ class RecordsPage extends StatefulWidget {
 
 class _RecordsPageState extends State<RecordsPage> {
   late Future<List<RecordData>> _records;
-  late Project? _project = widget.project;
+  late Project _project = widget.project;
 
   Future<List<RecordData>> _load() =>
-      widget.repository.listRecords(widget.template.id, projectId: _project?.id);
+      widget.repository.listRecords(widget.template.id, projectId: _project.id);
 
   Future<void> _editProject() async {
     final saved = await Navigator.of(context).push(
@@ -63,7 +62,7 @@ class _RecordsPageState extends State<RecordsPage> {
       ));
       return;
     }
-    await widget.repository.deleteProject(_project!.id);
+    await widget.repository.deleteProject(_project.id);
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -177,7 +176,7 @@ class _RecordsPageState extends State<RecordsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_project?.name ?? 'برداشت‌ها: ${widget.template.name}'),
+        title: Text(_project.name),
         actions: [
           IconButton(
             key: const ValueKey('export_records'),
@@ -185,33 +184,33 @@ class _RecordsPageState extends State<RecordsPage> {
             icon: const Icon(Icons.share),
             onPressed: _export,
           ),
-          if (_project != null) ...[
-            IconButton(
-              key: const ValueKey('edit_project'),
-              tooltip: 'تنظیمات پروژه',
-              icon: const Icon(Icons.tune),
-              onPressed: _editProject,
-            ),
-            IconButton(
-              key: const ValueKey('delete_project'),
-              tooltip: 'حذف پروژه',
-              icon: const Icon(Icons.delete_outline),
-              onPressed: _deleteProject,
-            ),
-          ],
+          IconButton(
+            key: const ValueKey('edit_project'),
+            tooltip: 'تنظیمات پروژه',
+            icon: const Icon(Icons.tune),
+            onPressed: _editProject,
+          ),
+          IconButton(
+            key: const ValueKey('delete_project'),
+            tooltip: 'حذف پروژه',
+            icon: const Icon(Icons.delete_outline),
+            onPressed: _deleteProject,
+          ),
         ],
       ),
-      bottomNavigationBar: _project == null || _fixedSummary(_project!).isEmpty
+      bottomNavigationBar: _fixedSummary(_project).isEmpty
           ? null
           : SafeArea(
               child: Padding(
                 padding: const EdgeInsets.all(8),
-                child: Text(_fixedSummary(_project!), textAlign: TextAlign.center),
+                child: Text(_fixedSummary(_project), textAlign: TextAlign.center),
               ),
             ),
       floatingActionButton: FloatingActionButton.extended(
         key: const ValueKey('fab_new_record'),
-        onPressed: () => _openEntry(),
+        // قالب بدون فیلد چیزی برای ثبت نداره.
+        onPressed:
+            widget.template.fieldCount == 0 ? null : () => _openEntry(),
         icon: const Icon(Icons.add),
         label: const Text('برداشت جدید'),
       ),
