@@ -35,6 +35,8 @@ Future<InMemoryRepository> _openTemplate(WidgetTester tester) async {
 Future<void> _toProject(WidgetTester tester, InMemoryRepository repo) async {
   await repo.saveProject(
       const Project(id: 'p', name: 'کارگاه', templateId: landUseTemplateId));
+  // ویرایشگر ← صفحه‌ی قالب ← خونه.
+  await _tap(tester, find.byType(BackButton));
   await _tap(tester, find.byType(BackButton));
   await _tap(tester, _key('project_p'));
 }
